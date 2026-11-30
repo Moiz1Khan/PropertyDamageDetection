@@ -52,6 +52,7 @@ for i in $(seq 1 15); do
 done
 if [ "$ok" -ne 1 ]; then
   echo "API health check failed"
+  sudo journalctl -u offmarketstream-api -n 100 --no-pager || true
   sudo systemctl status offmarketstream-api --no-pager || true
   exit 1
 fi
