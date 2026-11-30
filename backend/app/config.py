@@ -22,7 +22,8 @@ class Settings(BaseSettings):
         "https://prop-iq-eight.vercel.app",
         "http://3.14.42.168",
     ]
-    rentcast_api_key: str = ""
+    # Same variable as deploy/.env.production on Lightsail (systemd EnvironmentFile).
+    rentcast_api_key: str = Field(default="", validation_alias="RENTCAST_API_KEY")
 
     # Gemini vision (free tier: ~15 requests/min, ~500/day on flash-lite)
     gemini_api_key: str = ""

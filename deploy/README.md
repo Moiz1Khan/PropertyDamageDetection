@@ -95,7 +95,8 @@ Add to `/var/www/offmarketstream/deploy/.env.production` on the server (never co
 
 ```bash
 GEMINI_API_KEY=your-key-here
+RENTCAST_API_KEY=your-key-here
 ```
 
-Then `sudo systemctl restart offmarketstream-api` and check `curl http://127.0.0.1:8000/api/health` shows `"visionAi": "gemini-3.5-flash-lite"`.
+Then `sudo systemctl restart offmarketstream-api` and check `curl http://127.0.0.1:8000/api/health` shows `"visionAi": "gemini-3.5-flash-lite"` and `"marketData": "rentcast"` when the RentCast key is set.
 Free tier: about 15 photos/minute and 500/day. Results are cached per photo, so re-running an analysis costs nothing.

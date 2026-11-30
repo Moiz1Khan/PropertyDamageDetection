@@ -84,15 +84,37 @@ def _as_is_value(
 
 
 def _rent(
-    list_price: float, sqft: int, beds: int, baths: float, city: str, rc_rent: float | None, warnings: list[str]
+    list_price: float,
+    sqft: int,
+    beds: int,
+    baths: float,
+    city: str,
+    rc_rent: float | None,
+    warnings: list[str],
+    *,
+    rentcast_configured: bool = False,
 ) -> tuple[float, str]:
-    def ok(v: float | None) -> bool:
-        return bool(v) and list_price > 0 and RENT_RATIO_MIN <= v / list_price <= RENT_RATIO_MAX
+    def ratio_ok(v: float) -> bool:
+        return list_price > 0 and RENT_RATIO_MIN <= v / list_price <= RENT_RATIO_MAX
 
-    if ok(rc_rent):
+    def plausible_rent(v: float | None) -> bool:
+        return bool(v) and 50 <= float(v) <= 50_000
+
+    if rentcast_configured and plausible_rent(rc_rent):
+        rent = float(rc_rent)
+        if list_price > 0 and not ratio_ok(rent):
+            warnings.append(
+                f"RentCast rent {_money(rent)}/mo is outside the usual range vs list price {_money(list_price)}; "
+                "using RentCast anyway."
+            )
+        return rent, "RentCast rent estimate"
+
+    if ratio_ok(rc_rent or 0):
         return float(rc_rent), "RentCast rent estimate"
     if rc_rent:
         warnings.append(f"RentCast rent {_money(rc_rent)}/mo looks wrong for this price; ignored it.")
+    if rentcast_configured:
+        warnings.append("RentCast rent estimate unavailable or invalid; using offline estimate.")
     table = _market_table(city)
     if table:
         est = round((sqft * table["rent_psf"] + beds * 80 + baths * 40) / 25) * 25
@@ -190,10 +212,22 @@ def run_full_analysis(
     arv = float(round((as_is + rehab_est["repairs"]) / 1000) * 1000)
     log.append(f"[done] ARV {_money(arv)} = current value ({value_source}) + {_money(rehab_est['repairs'])} of repairs")
 
+    rc_configured = rentcast.configured()
     rc_rent = rentcast.fetch_rent_estimate(
         full_address=full_address, property_type=property_type, beds=beds, baths=baths, sqft=sqft
     )
-    rent, rent_source = _rent(list_price, sqft, beds, baths, city, rc_rent, warnings)
+    if rc_configured and rc_rent is None:
+        log.append("[warning] RentCast rent lookup failed for this address")
+    rent, rent_source = _rent(
+        list_price,
+        sqft,
+        beds,
+        baths,
+        city,
+        rc_rent,
+        warnings,
+        rentcast_configured=rc_configured,
+    )
     log.append(f"[done] Rent {_money(rent)}/mo from {rent_source}")
 
     neighborhood, nb_sources = _neighborhood(city, zip_code)
@@ -267,6 +301,7 @@ def run_full_analysis(
             "asIsSource": value_source,
             "repairsValue": rehab_est["repairs"],
             "rentcastAvm": avm,
+            "rentcastRent": rc_rent,
             "rentSource": rent_source,
             "neighborhoodSources": nb_sources,
             "rehabNote": rehab_est["note"],
