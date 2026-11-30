@@ -35,17 +35,17 @@ fi
 
 echo "==> Restart API"
 sudo systemctl restart offmarketstream-api
-sleep 2
+sleep 5
 sudo systemctl reload nginx || sudo systemctl restart nginx
 
 echo "==> Health check"
 ok=0
-for i in 1 2 3 4 5; do
+for i in $(seq 1 15); do
   if curl -fsS http://127.0.0.1:8000/api/health >/dev/null; then
     ok=1
     break
   fi
-  sleep 2
+  sleep 3
 done
 if [ "$ok" -ne 1 ]; then
   echo "API health check failed"
