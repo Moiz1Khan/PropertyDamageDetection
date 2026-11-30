@@ -22,6 +22,9 @@ if [ -f requirements-cv.txt ]; then
 fi
 mkdir -p "$APP_ROOT/backend/models/damage_yolov8n"
 
+echo "==> Backend import smoke test"
+python -c "from app.main import app"
+
 echo "==> Frontend"
 cd "$APP_ROOT/frontend"
 export VITE_API_URL="/api"
