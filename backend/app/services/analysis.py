@@ -14,6 +14,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from ..config import settings
 from . import deal_engine, rehab, rentcast
 from .damage_pipeline import analyze_photos
 
@@ -204,7 +205,12 @@ def run_full_analysis(
     # 4. Deal metrics
     profit = deal_engine.compute_profit(arv, list_price, rehab_cost)
     roi = deal_engine.compute_roi(profit, list_price, rehab_cost)
-    max_offer = deal_engine.compute_max_offer(arv, rehab_cost)
+    max_offer = deal_engine.compute_max_offer(
+        arv,
+        rehab_cost,
+        arv_rule_pct=settings.mao_arv_rule_pct,
+        wholesale_fee=settings.wholesale_fee,
+    )
     strategy = deal_engine.recommend_strategy(roi, profit, rent, list_price, neighborhood["appreciation"])
     sev = [{"low": 0.25, "medium": 0.55, "high": 0.85}[f["severity"]] for f in findings]
     rank = deal_engine.compute_rank_score(
@@ -214,6 +220,10 @@ def run_full_analysis(
         neighborhood["crimeIndex"],
         neighborhood["schoolRating"],
         max(sev) if sev else 0.2,
+    )
+    log.append(
+        f"[done] MAO (max offer) {_money(max_offer)} = "
+        f"{int(settings.mao_arv_rule_pct * 100)}%×ARV - rehab - {_money(settings.wholesale_fee)} wholesale fee"
     )
     log.append(f"[done] Deal metrics: profit {_money(profit)}, ROI {roi}%, strategy {strategy}")
 
@@ -251,6 +261,8 @@ def run_full_analysis(
             "rentSource": rent_source,
             "neighborhoodSources": nb_sources,
             "rehabNote": rehab_est["note"],
+            "maoArvRulePct": settings.mao_arv_rule_pct,
+            "wholesaleFee": settings.wholesale_fee,
         },
         "warnings": warnings,
         "image_url": pick_image(address),

@@ -24,16 +24,14 @@ def compute_roi(profit: float, list_price: float, rehab_cost: float) -> float:
 def compute_max_offer(
     arv: float,
     rehab_cost: float,
-    target_margin_pct: float = 0.20,
-    closing_pct: float = 0.03,
+    arv_rule_pct: float = 0.70,
+    wholesale_fee: float = 10_000.0,
 ) -> float:
     """
-    Classic investor formula:
-    Max Offer = ARV * (1 - margin) - rehab - estimated closing on purchase
+    Wholesaling MAO (maximum allowable offer):
+    MAO = (ARV × arv_rule_pct) - repairs - wholesale fee (W)
     """
-    offer = arv * (1 - target_margin_pct) - rehab_cost
-    # leave room for purchase closing costs
-    offer = offer / (1 + closing_pct)
+    offer = arv * arv_rule_pct - rehab_cost - wholesale_fee
     return max(0, round(offer / 1000) * 1000)
 
 

@@ -31,5 +31,9 @@ class Settings(BaseSettings):
     gemini_max_images: int = 10
     gemini_rpm_limit: int = 14
 
+    # Wholesaling MAO: (ARV × mao_arv_rule_pct) - rehab - wholesale_fee
+    mao_arv_rule_pct: float = 0.70
+    wholesale_fee: float = 10_000.0
+
 
 settings = Settings()
