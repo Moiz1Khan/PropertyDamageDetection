@@ -31,8 +31,16 @@ def build_property_pdf(property_data: dict) -> bytes:
         )
     )
 
+    list_shown = property_data.get("displayListPrice") or property_data["listPrice"]
+    if property_data.get("maxOffer", 0) > 0 and property_data["listPrice"] > property_data["maxOffer"]:
+        list_shown = property_data["maxOffer"]
+    list_label = (
+        "List / Ask (MAO cap)"
+        if property_data.get("maxOffer", 0) > 0 and property_data["listPrice"] > property_data["maxOffer"]
+        else "List / Ask"
+    )
     metrics = [
-        ["List Price", f"${property_data['listPrice']:,.0f}", "Max Offer", f"${property_data['maxOffer']:,.0f}"],
+        [list_label, f"${list_shown:,.0f}", "Max Offer", f"${property_data['maxOffer']:,.0f}"],
         ["ARV", f"${property_data['arv']:,.0f}", "Rehab Est.", f"${property_data['rehabCost']:,.0f}"],
         ["Est. Profit", f"${property_data['profit']:,.0f}", "ROI", f"{property_data['roi']:.1f}%"],
         ["Monthly Rent", f"${property_data['monthlyRent']:,.0f}", "Beds/Baths", f"{property_data['beds']}/{property_data['baths']}"],

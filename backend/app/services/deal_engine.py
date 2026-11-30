@@ -21,6 +21,13 @@ def compute_roi(profit: float, list_price: float, rehab_cost: float) -> float:
     return round((profit / invested) * 100, 1)
 
 
+def effective_purchase_price(list_price: float, max_offer: float) -> float:
+    """Use MAO when seller ask exceeds maximum allowable offer."""
+    if max_offer > 0 and list_price > max_offer:
+        return max_offer
+    return list_price
+
+
 def compute_max_offer(
     arv: float,
     rehab_cost: float,

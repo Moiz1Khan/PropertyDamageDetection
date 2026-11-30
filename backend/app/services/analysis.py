@@ -203,15 +203,24 @@ def run_full_analysis(
         log.append("[info] Neighborhood data unavailable for this location")
 
     # 4. Deal metrics
-    profit = deal_engine.compute_profit(arv, list_price, rehab_cost)
-    roi = deal_engine.compute_roi(profit, list_price, rehab_cost)
     max_offer = deal_engine.compute_max_offer(
         arv,
         rehab_cost,
         arv_rule_pct=settings.mao_arv_rule_pct,
         wholesale_fee=settings.wholesale_fee,
     )
-    strategy = deal_engine.recommend_strategy(roi, profit, rent, list_price, neighborhood["appreciation"])
+    purchase_price = deal_engine.effective_purchase_price(list_price, max_offer)
+    if list_price > max_offer and max_offer > 0:
+        warnings.append(
+            f"Asking price {_money(list_price)} is above MAO {_money(max_offer)}; "
+            "deal metrics use your max offer as the purchase price."
+        )
+        log.append(
+            f"[info] Ask {_money(list_price)} > MAO {_money(max_offer)} — using {_money(purchase_price)} for deal math"
+        )
+    profit = deal_engine.compute_profit(arv, purchase_price, rehab_cost)
+    roi = deal_engine.compute_roi(profit, purchase_price, rehab_cost)
+    strategy = deal_engine.recommend_strategy(roi, profit, rent, purchase_price, neighborhood["appreciation"])
     sev = [{"low": 0.25, "medium": 0.55, "high": 0.85}[f["severity"]] for f in findings]
     rank = deal_engine.compute_rank_score(
         roi,
@@ -263,6 +272,9 @@ def run_full_analysis(
             "rehabNote": rehab_est["note"],
             "maoArvRulePct": settings.mao_arv_rule_pct,
             "wholesaleFee": settings.wholesale_fee,
+            "askingPrice": list_price,
+            "purchasePrice": purchase_price,
+            "askingExceedsMao": list_price > max_offer and max_offer > 0,
         },
         "warnings": warnings,
         "image_url": pick_image(address),

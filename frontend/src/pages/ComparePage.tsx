@@ -3,6 +3,7 @@ import { Card } from '../components/ui/Card'
 import { Check, Info } from 'lucide-react'
 import { formatCurrency, formatPercent, strategyLabels } from '../data/mockData'
 import { api, type ApiProperty } from '../lib/api'
+import { displayListPrice } from '../lib/dealDisplay'
 
 export function ComparePage() {
   const [properties, setProperties] = useState<ApiProperty[]>([])
@@ -25,9 +26,17 @@ export function ComparePage() {
   const compared = properties.filter((p) => selected.includes(p.id))
   const bestRoi = compared.length ? Math.max(...compared.map((p) => p.roi)) : 0
 
-  const rows = [
-    { label: 'List Price', key: 'listPrice' as const, format: formatCurrency },
-    { label: 'Rehab Cost', key: 'rehabCost' as const, format: formatCurrency },
+  type RowKey = keyof Pick<
+    ApiProperty,
+    'rehabCost' | 'arv' | 'monthlyRent' | 'profit' | 'roi' | 'maxOffer' | 'rankScore'
+  >
+
+  const rows: (
+    | { label: string; format: (n: number) => string; getValue: (p: ApiProperty) => number; key?: undefined }
+    | { label: string; key: RowKey; format: (n: number) => string; getValue?: undefined }
+  )[] = [
+    { label: 'List / Ask (≤ MAO)', getValue: displayListPrice, format: formatCurrency },
+    { label: 'Rehab Cost', key: 'rehabCost', format: formatCurrency },
     { label: 'ARV', key: 'arv' as const, format: formatCurrency },
     { label: 'Monthly Rent', key: 'monthlyRent' as const, format: formatCurrency },
     { label: 'Profit', key: 'profit' as const, format: formatCurrency },
@@ -99,11 +108,11 @@ export function ComparePage() {
                     </td>
                   ))}
                 </tr>
-                {rows.map(({ label, key, format }) => (
+                {rows.map(({ label, key, format, getValue }) => (
                   <tr key={label} className="border-b border-black/[0.06]/50">
                     <td className="p-4 text-app-muted">{label}</td>
                     {compared.map((p) => {
-                      const val = p[key] as number
+                      const val = getValue ? getValue(p) : (p[key!] as number)
                       const isBestRoi = key === 'roi' && p.roi === bestRoi
                       return (
                         <td

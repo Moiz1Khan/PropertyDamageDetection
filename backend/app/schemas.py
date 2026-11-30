@@ -102,6 +102,7 @@ class PropertyOut(BaseModel):
     zip_code: str = ""
     type: str
     listPrice: float
+    displayListPrice: float
     sqft: int
     beds: int
     baths: float
@@ -165,6 +166,11 @@ def property_to_out(p) -> PropertyOut:
         zip_code=p.zip_code or "",
         type=p.property_type,
         listPrice=p.list_price,
+        displayListPrice=(
+            p.max_offer
+            if p.max_offer > 0 and p.list_price > p.max_offer
+            else p.list_price
+        ),
         sqft=p.sqft,
         beds=p.beds,
         baths=p.baths,

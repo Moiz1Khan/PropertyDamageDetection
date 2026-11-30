@@ -5,6 +5,7 @@ import { Button } from '../components/ui/Button'
 import { StatusBadge } from '../components/ui/Badge'
 import { Plus, Search } from 'lucide-react'
 import { formatCurrency, formatPercent, strategyLabels } from '../data/mockData'
+import { displayListPrice } from '../lib/dealDisplay'
 import { api, type ApiProperty } from '../lib/api'
 
 const filters = ['All', 'Complete', 'Analyzing', 'Draft', 'Flip', 'Rental']
@@ -108,7 +109,7 @@ export function PropertiesPage() {
                   <div className="mt-4 grid grid-cols-3 gap-2 border-t border-black/[0.06] pt-4 text-center">
                     <div>
                       <p className="text-xs text-app-muted">List</p>
-                      <p className="text-sm font-medium text-black">{formatCurrency(p.listPrice)}</p>
+                      <p className="text-sm font-medium text-black">{formatCurrency(displayListPrice(p))}</p>
                     </div>
                     <div>
                       <p className="text-xs text-app-muted">ARV</p>

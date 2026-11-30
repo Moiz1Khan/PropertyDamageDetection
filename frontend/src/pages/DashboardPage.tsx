@@ -14,6 +14,7 @@ import {
   Plus,
 } from 'lucide-react'
 import { formatCurrency, formatPercent, strategyLabels } from '../data/mockData'
+import { displayListPrice } from '../lib/dealDisplay'
 import { useAuth, roleLabel } from '../context/AuthContext'
 import { api, type ApiProperty } from '../lib/api'
 
@@ -94,7 +95,7 @@ export function DashboardPage() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium text-black">{p.address}</p>
                     <p className="text-sm text-app-muted">
-                      {p.city}, {p.state} · {formatCurrency(p.listPrice)} · {p.beds}bd/{p.baths}ba
+                      {p.city}, {p.state} · {formatCurrency(displayListPrice(p))} · {p.beds}bd/{p.baths}ba
                     </p>
                   </div>
                 </div>

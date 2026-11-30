@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import { formatCurrency, formatPercent, strategyLabels } from '../data/mockData'
 import { api, type ApiProperty } from '../lib/api'
+import { askingExceedsMao, displayListPrice } from '../lib/dealDisplay'
 import { PhotoInspection } from '../components/property/PhotoInspection'
 
 const money = (v: number | null | undefined, suffix = '') => (v == null ? 'n/a' : `${formatCurrency(v)}${suffix}`)
@@ -109,7 +110,8 @@ export function PropertyDetailPage() {
   if (loading) return <p className="text-sm text-app-muted">Loading property…</p>
   if (!property) return <p className="text-sm text-red-600">{error || 'Property not found'}</p>
 
-  const totalCost = property.listPrice + property.rehabCost
+  const listShown = displayListPrice(property)
+  const totalCost = listShown + property.rehabCost
   const margin = property.arv - totalCost
   const photos = property.photoAnalyses ?? []
   const warnings = property.warnings ?? []
@@ -199,16 +201,23 @@ export function PropertyDetailPage() {
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
-          { label: 'List Price', value: formatCurrency(property.listPrice) },
+          {
+            label: askingExceedsMao(property) ? 'List / Ask (MAO cap)' : 'List / Ask',
+            value: formatCurrency(listShown),
+            sub: askingExceedsMao(property)
+              ? `Seller asking ${formatCurrency(property.listPrice)} — showing your max offer`
+              : undefined,
+          },
           { label: 'Max Offer', value: formatCurrency(property.maxOffer), highlight: true },
           { label: 'Est. Profit', value: formatCurrency(property.profit), green: true },
           { label: 'ROI', value: formatPercent(property.roi), green: true },
-        ].map(({ label, value, highlight, green }) => (
+        ].map(({ label, value, highlight, green, sub }) => (
           <Card key={label} padding="sm">
             <p className="text-xs text-app-muted">{label}</p>
             <p className={`mt-1 text-xl font-semibold ${green ? 'text-emerald-600' : highlight ? 'text-black' : 'text-black'}`}>
               {value}
             </p>
+            {sub && <p className="mt-1 text-xs text-amber-800">{sub}</p>}
           </Card>
         ))}
       </div>
@@ -286,7 +295,10 @@ export function PropertyDetailPage() {
             <h2 className="font-medium text-black">Financial Breakdown</h2>
             <div className="mt-4 space-y-3 text-sm">
               {[
-                { label: 'Purchase / List Price', value: formatCurrency(property.listPrice) },
+                {
+                  label: askingExceedsMao(property) ? 'Purchase price (MAO cap)' : 'Purchase / List Price',
+                  value: formatCurrency(listShown),
+                },
                 { label: 'Estimated Rehab', value: formatCurrency(property.rehabCost) },
                 { label: 'Total Investment', value: formatCurrency(totalCost), bold: true },
                 { label: 'After Repair Value (ARV)', value: formatCurrency(property.arv) },

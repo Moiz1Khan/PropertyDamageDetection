@@ -84,6 +84,7 @@ export type ApiProperty = {
   zip_code?: string
   type: string
   listPrice: number
+  displayListPrice?: number
   sqft: number
   beds: number
   baths: number

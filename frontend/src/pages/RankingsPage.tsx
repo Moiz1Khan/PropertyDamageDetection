@@ -4,6 +4,7 @@ import { Card } from '../components/ui/Card'
 import { Badge } from '../components/ui/Badge'
 import { Trophy, TrendingUp, Info } from 'lucide-react'
 import { formatCurrency, formatPercent, strategyLabels } from '../data/mockData'
+import { displayListPrice } from '../lib/dealDisplay'
 import { api, type ApiProperty } from '../lib/api'
 
 const rankFactors = [
@@ -85,7 +86,7 @@ export function RankingsPage() {
                   <div className="min-w-0 flex-1">
                     <p className="font-medium text-black">{p.address}</p>
                     <p className="text-sm text-app-muted">
-                      {p.city}, {p.state} · {formatCurrency(p.listPrice)}
+                      {p.city}, {p.state} · {formatCurrency(displayListPrice(p))}
                     </p>
                     <div className="mt-2 flex flex-wrap gap-2">
                       <Badge>{strategyLabels[p.strategy as keyof typeof strategyLabels] ?? p.strategy}</Badge>
