@@ -189,7 +189,7 @@ def run_full_analysis(
             log.append(f"[info] Photo {n}: filtered out a false \"{r['yoloClass']}\" detection — {r['reason']}")
 
     # 2. Rehab
-    rehab_est = rehab.estimate(findings, sqft, photos_assessed=bool(assessed), year_built=year_built)
+    rehab_est = rehab.estimate(findings, sqft, photos_assessed=bool(assessed))
     rehab_cost = rehab_est["total"]
     if rehab_est["note"]:
         log.append(f"[info] {rehab_est['note']}")
@@ -317,6 +317,8 @@ def run_full_analysis(
             "fullRefreshRehabCost": rehab_est["fullRefreshRehabCost"],
             "cosmeticRatePerSqft": rehab_est["cosmeticRatePerSqft"],
             "cosmeticAnnualIncreasePct": rehab_est["cosmeticAnnualIncreasePct"],
+            "cosmeticBaseYear": rehab_est["cosmeticBaseYear"],
+            "cosmeticBasePerSqft": rehab_est["cosmeticBasePerSqft"],
             "maoArvRulePct": settings.mao_arv_rule_pct,
             "wholesaleFee": settings.wholesale_fee,
             "askingPrice": list_price,

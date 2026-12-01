@@ -36,5 +36,10 @@ class Settings(BaseSettings):
     mao_arv_rule_pct: float = 0.70
     wholesale_fee: float = 10_000.0
 
+    # Full-house cosmetic $/sqft: base rate in cosmetic_base_year, + cosmetic_annual_increase_pct of base each later calendar year (inflation).
+    cosmetic_base_year: int = 2026
+    cosmetic_base_per_sqft: float = 5.0
+    cosmetic_annual_increase_pct: float = 0.04
+
 
 settings = Settings()

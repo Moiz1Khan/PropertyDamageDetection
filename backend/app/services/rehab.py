@@ -9,6 +9,8 @@ from __future__ import annotations
 from datetime import date
 from typing import Any
 
+from ..config import settings
+
 # category -> (fixed cost per repair, cost per affected sqft)
 UNIT_COSTS: dict[str, tuple[float, float]] = {
     "crack": (300, 15),
@@ -31,8 +33,6 @@ UNIT_COSTS: dict[str, tuple[float, float]] = {
 PER_ITEM = {"window_damage", "door_damage"}
 SEVERITY_MULT = {"low": 0.75, "medium": 1.0, "high": 1.6}
 DEFAULT_AREA = {"low": 5.0, "medium": 15.0, "high": 40.0}
-COSMETIC_BASE_PER_SQFT = 5.0
-COSMETIC_ANNUAL_INCREASE = 0.04
 # YOLO box area (fraction of image) → approximate affected surface in sqft
 BOX_VISIBLE_SURFACE_SQFT = 120.0
 CONTINGENCY = 0.10
@@ -45,13 +45,12 @@ def _round_total(n: float) -> float:
     return float(max(50, round(n / 50) * 50))
 
 
-def cosmetic_rate_per_sqft(year_built: int | None) -> float:
-    """$5/sqft base; each year since built adds 4% of $5 (i.e. +$0.20/sqft per year)."""
-    if not year_built or year_built < 1700 or year_built > date.today().year:
-        return COSMETIC_BASE_PER_SQFT
-    years = date.today().year - year_built
-    annual_step = COSMETIC_BASE_PER_SQFT * COSMETIC_ANNUAL_INCREASE
-    return COSMETIC_BASE_PER_SQFT + years * annual_step
+def cosmetic_rate_per_sqft() -> float:
+    """Inflation on the published cosmetic rate: base $/sqft in cosmetic_base_year, +4% of base each later calendar year."""
+    base = settings.cosmetic_base_per_sqft
+    step = base * settings.cosmetic_annual_increase_pct
+    years = max(0, date.today().year - settings.cosmetic_base_year)
+    return base + years * step
 
 
 def _area_from_box(box: list[float] | None) -> float | None:
@@ -85,13 +84,7 @@ def _repair_cost(category: str, severity: str, area: float | None) -> float:
     return (fixed + per_sqft * area) * mult
 
 
-def estimate(
-    findings: list[dict],
-    sqft: int,
-    photos_assessed: bool,
-    *,
-    year_built: int | None = None,
-) -> dict[str, Any]:
+def estimate(findings: list[dict], sqft: int, photos_assessed: bool) -> dict[str, Any]:
     """Spot repairs from detections; whole-house cosmetic shown separately."""
     groups: dict[tuple[str, str], dict] = {}
     for f in findings:
@@ -125,19 +118,21 @@ def estimate(
             }
         )
 
-    rate = cosmetic_rate_per_sqft(year_built)
+    rate = cosmetic_rate_per_sqft()
     cosmetic_whole = round(sqft * rate / 50) * 50
-    annual_step = COSMETIC_BASE_PER_SQFT * COSMETIC_ANNUAL_INCREASE
-    years_note = ""
-    if year_built and 1700 <= year_built <= date.today().year:
-        years = date.today().year - year_built
-        years_note = f", +${annual_step:.2f}/sqft/yr × {years} yr since {year_built}"
+    base = settings.cosmetic_base_per_sqft
+    annual_step = base * settings.cosmetic_annual_increase_pct
+    years_inflation = max(0, date.today().year - settings.cosmetic_base_year)
     items.append(
         {
             "label": "Full-house cosmetic refresh (paint, cleaning, fixtures)",
             "category": "cosmetic_whole",
             "severity": "low",
-            "detail": f"{sqft:,} sqft × ${rate:.2f}/sqft (${COSMETIC_BASE_PER_SQFT}/sqft base{years_note})",
+            "detail": (
+                f"{sqft:,} sqft × ${rate:.2f}/sqft "
+                f"(${base}/sqft in {settings.cosmetic_base_year}; +{settings.cosmetic_annual_increase_pct:.0%} of ${base} "
+                f"= +${annual_step:.2f}/sqft each year; {years_inflation} yr inflation)"
+            ),
             "cost": cosmetic_whole,
             "scope": "whole_house",
         }
@@ -192,6 +187,8 @@ def estimate(
         "wholeHouseCosmeticCost": float(cosmetic_whole),
         "fullRefreshRehabCost": full_refresh_total,
         "cosmeticRatePerSqft": round(rate, 2),
-        "cosmeticAnnualIncreasePct": COSMETIC_ANNUAL_INCREASE,
+        "cosmeticAnnualIncreasePct": settings.cosmetic_annual_increase_pct,
+        "cosmeticBaseYear": settings.cosmetic_base_year,
+        "cosmeticBasePerSqft": settings.cosmetic_base_per_sqft,
         "note": note,
     }
