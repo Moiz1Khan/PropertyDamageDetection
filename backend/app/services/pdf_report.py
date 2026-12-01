@@ -96,6 +96,14 @@ def build_property_pdf(property_data: dict) -> bytes:
             ("GRID", (0, 0), (-1, -1), 0.25, colors.HexColor("#cccccc")),
         ]))
         story.append(rt)
+        val = property_data.get("valuation") or {}
+        if val.get("localizedRehabCost") is not None:
+            story.append(Paragraph(
+                f"Spot repairs (deal): ${val.get('localizedRehabCost', property_data['rehabCost']):,.0f} · "
+                f"Full-house cosmetic: ${val.get('wholeHouseCosmeticCost', 0):,.0f} · "
+                f"Full refresh: ${val.get('fullRefreshRehabCost', 0):,.0f}",
+                styles["Normal"],
+            ))
 
     story.append(Paragraph("Neighborhood", h2))
     nb = property_data.get("neighborhood") or {}

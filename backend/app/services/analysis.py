@@ -156,6 +156,7 @@ def run_full_analysis(
     baths: float,
     gallery_urls: list[str] | None = None,
     image_rooms: list[str] | None = None,
+    year_built: int | None = None,
     db: Session | None = None,
 ) -> dict[str, Any]:
     warnings: list[str] = []
@@ -188,11 +189,17 @@ def run_full_analysis(
             log.append(f"[info] Photo {n}: filtered out a false \"{r['yoloClass']}\" detection — {r['reason']}")
 
     # 2. Rehab
-    rehab_est = rehab.estimate(findings, sqft, photos_assessed=bool(assessed))
+    rehab_est = rehab.estimate(findings, sqft, photos_assessed=bool(assessed), year_built=year_built)
     rehab_cost = rehab_est["total"]
     if rehab_est["note"]:
         log.append(f"[info] {rehab_est['note']}")
-    log.append(f"[done] Rehab estimate {_money(rehab_cost)} from {len(rehab_est['items'])} line item(s)")
+    log.append(
+        f"[done] Rehab (spot / deal) {_money(rehab_cost)} · "
+        f"full-house cosmetic {_money(rehab_est['wholeHouseCosmeticCost'])} "
+        f"@ ${rehab_est['cosmeticRatePerSqft']:.2f}/sqft"
+    )
+    if rehab_est["localizedRehabCost"] > 0 and rehab_est["fullRefreshRehabCost"] > rehab_cost:
+        log.append(f"[done] Full refresh scenario (spot + whole cosmetic) {_money(rehab_est['fullRefreshRehabCost'])}")
 
     # 3. Market data
     full_address = rentcast.format_full_address(address, city, state, zip_code)
@@ -305,6 +312,11 @@ def run_full_analysis(
             "rentSource": rent_source,
             "neighborhoodSources": nb_sources,
             "rehabNote": rehab_est["note"],
+            "localizedRehabCost": rehab_est["localizedRehabCost"],
+            "wholeHouseCosmeticCost": rehab_est["wholeHouseCosmeticCost"],
+            "fullRefreshRehabCost": rehab_est["fullRefreshRehabCost"],
+            "cosmeticRatePerSqft": rehab_est["cosmeticRatePerSqft"],
+            "cosmeticAnnualIncreasePct": rehab_est["cosmeticAnnualIncreasePct"],
             "maoArvRulePct": settings.mao_arv_rule_pct,
             "wholesaleFee": settings.wholesale_fee,
             "askingPrice": list_price,

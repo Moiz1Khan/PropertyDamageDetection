@@ -6,6 +6,7 @@ They are deliberately simple and visible so every number on the report can be ex
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Any
 
 # category -> (fixed cost per repair, cost per affected sqft)
@@ -30,9 +31,47 @@ UNIT_COSTS: dict[str, tuple[float, float]] = {
 PER_ITEM = {"window_damage", "door_damage"}
 SEVERITY_MULT = {"low": 0.75, "medium": 1.0, "high": 1.6}
 DEFAULT_AREA = {"low": 5.0, "medium": 15.0, "high": 40.0}
-COSMETIC_PER_SQFT = 2.5  # paint touch-ups, cleaning, fixtures on any purchase
+COSMETIC_BASE_PER_SQFT = 5.0
+COSMETIC_ANNUAL_INCREASE = 0.04
+# YOLO box area (fraction of image) → approximate affected surface in sqft
+BOX_VISIBLE_SURFACE_SQFT = 120.0
 CONTINGENCY = 0.10
 SEVERITY_RANK = {"low": 0, "medium": 1, "high": 2}
+
+
+def _round_total(n: float) -> float:
+    if n <= 0:
+        return 0.0
+    return float(max(50, round(n / 50) * 50))
+
+
+def cosmetic_rate_per_sqft(year_built: int | None) -> float:
+    """Base $5/sqft cosmetic rate, compounded +4% per year since year built."""
+    if not year_built or year_built < 1700 or year_built > date.today().year:
+        return COSMETIC_BASE_PER_SQFT
+    years = date.today().year - year_built
+    return COSMETIC_BASE_PER_SQFT * ((1.0 + COSMETIC_ANNUAL_INCREASE) ** years)
+
+
+def _area_from_box(box: list[float] | None) -> float | None:
+    if not box or len(box) < 4:
+        return None
+    x1, y1, x2, y2 = box
+    frac = max(0.0, min(1.0, (x2 - x1) * (y2 - y1)))
+    if frac <= 0:
+        return None
+    return max(3.0, round(frac * BOX_VISIBLE_SURFACE_SQFT, 1))
+
+
+def _effective_area(finding: dict, severity: str) -> float:
+    box = finding.get("yoloBox") or finding.get("box")
+    from_box = _area_from_box(box)
+    explicit = finding.get("areaSqft")
+    if explicit and explicit > 0:
+        return float(max(explicit, from_box or 0))
+    if from_box:
+        return from_box
+    return DEFAULT_AREA.get(severity, 15.0)
 
 
 def _repair_cost(category: str, severity: str, area: float | None) -> float:
@@ -45,8 +84,14 @@ def _repair_cost(category: str, severity: str, area: float | None) -> float:
     return (fixed + per_sqft * area) * mult
 
 
-def estimate(findings: list[dict], sqft: int, photos_assessed: bool) -> dict[str, Any]:
-    """Group findings by (category, room) so the same damage seen in two photos is paid for once."""
+def estimate(
+    findings: list[dict],
+    sqft: int,
+    photos_assessed: bool,
+    *,
+    year_built: int | None = None,
+) -> dict[str, Any]:
+    """Spot repairs from detections; whole-house cosmetic shown separately."""
     groups: dict[tuple[str, str], dict] = {}
     for f in findings:
         key = (f["category"], f["room"])
@@ -56,14 +101,17 @@ def estimate(findings: list[dict], sqft: int, photos_assessed: bool) -> dict[str
             continue
         if SEVERITY_RANK[f["severity"]] > SEVERITY_RANK[g["severity"]]:
             g["severity"] = f["severity"]
-        g["areaSqft"] = max(g.get("areaSqft") or 0, f.get("areaSqft") or 0) or None
+        g_area = _effective_area(g, g["severity"])
+        f_area = _effective_area(f, f["severity"])
+        g["areaSqft"] = max(g_area, f_area)
 
     items: list[dict] = []
     for (category, room), g in sorted(groups.items()):
-        cost = _repair_cost(category, g["severity"], g.get("areaSqft"))
+        area = _effective_area(g, g["severity"])
+        cost = _repair_cost(category, g["severity"], area)
         area_txt = (
-            f"{int(round(g['areaSqft'] or 1))} item(s)" if category in PER_ITEM
-            else f"~{g['areaSqft']:g} sqft" if g.get("areaSqft") else "area estimated from severity"
+            f"{int(round(area or 1))} item(s)" if category in PER_ITEM
+            else f"~{area:g} sqft in {room}"
         )
         items.append(
             {
@@ -72,35 +120,75 @@ def estimate(findings: list[dict], sqft: int, photos_assessed: bool) -> dict[str
                 "severity": g["severity"],
                 "detail": area_txt,
                 "cost": round(cost / 50) * 50,
+                "scope": "localized",
             }
         )
 
-    cosmetic = round(sqft * COSMETIC_PER_SQFT / 50) * 50
+    rate = cosmetic_rate_per_sqft(year_built)
+    cosmetic_whole = round(sqft * rate / 50) * 50
+    years_note = ""
+    if year_built and 1700 <= year_built <= date.today().year:
+        years_note = f", +4%/yr since {year_built}"
     items.append(
         {
-            "label": "General cosmetic refresh (paint, cleaning, fixtures)",
-            "category": "cosmetic",
+            "label": "Full-house cosmetic refresh (paint, cleaning, fixtures)",
+            "category": "cosmetic_whole",
             "severity": "low",
-            "detail": f"{sqft:,} sqft × ${COSMETIC_PER_SQFT}/sqft",
-            "cost": cosmetic,
+            "detail": f"{sqft:,} sqft × ${rate:.2f}/sqft (${COSMETIC_BASE_PER_SQFT}/sqft base{years_note})",
+            "cost": cosmetic_whole,
+            "scope": "whole_house",
         }
     )
-    subtotal = sum(i["cost"] for i in items)
-    contingency = round(subtotal * CONTINGENCY / 50) * 50
-    items.append(
-        {
-            "label": "Contingency (10%)",
+
+    localized_subtotal = sum(i["cost"] for i in items if i.get("scope") == "localized")
+    has_localized = localized_subtotal > 0
+    damage_items = [i for i in items if i.get("scope") == "localized"]
+    cosmetic_item = items[-1]
+
+    if has_localized:
+        contingency = max(50, round(localized_subtotal * CONTINGENCY / 50) * 50)
+        contingency_item = {
+            "label": "Contingency (10%) on detected repairs",
+            "category": "contingency",
+            "severity": "low",
+            "detail": "unknowns during spot repair work",
+            "cost": contingency,
+            "scope": "localized",
+        }
+        items = damage_items + [contingency_item, cosmetic_item]
+        localized_total = localized_subtotal + contingency
+        rehab_cost = _round_total(localized_total)
+        note = (
+            "Deal rehab uses detected-area repairs only. Full-house cosmetic is shown for a whole refresh scenario."
+        )
+    else:
+        contingency = round(cosmetic_whole * CONTINGENCY / 50) * 50
+        contingency_item = {
+            "label": "Contingency (10%) on cosmetic refresh",
             "category": "contingency",
             "severity": "low",
             "detail": "unknowns found during work",
             "cost": contingency,
+            "scope": "whole_house",
         }
-    )
-    repairs = sum(i["cost"] for i in items if i["category"] not in ("cosmetic", "contingency"))
-    total = subtotal + contingency
+        items = [cosmetic_item, contingency_item]
+        localized_total = 0.0
+        rehab_cost = _round_total(cosmetic_whole + contingency)
+        note = (
+            "" if photos_assessed else "No photos assessed — rehab covers full-house cosmetic only. Upload photos for spot repair estimates."
+        )
+
+    full_refresh_total = _round_total(localized_total + cosmetic_whole) if has_localized else rehab_cost
+    repairs = localized_subtotal
+
     return {
         "items": items,
-        "total": float(round(total / 500) * 500),
+        "total": rehab_cost,
         "repairs": float(repairs),
-        "note": "" if photos_assessed else "No photos assessed — rehab covers cosmetic refresh only. Upload photos for a damage-based estimate.",
+        "localizedRehabCost": float(localized_total),
+        "wholeHouseCosmeticCost": float(cosmetic_whole),
+        "fullRefreshRehabCost": full_refresh_total,
+        "cosmeticRatePerSqft": round(rate, 2),
+        "cosmeticAnnualIncreasePct": COSMETIC_ANNUAL_INCREASE,
+        "note": note,
     }

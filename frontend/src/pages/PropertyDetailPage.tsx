@@ -335,9 +335,23 @@ export function PropertyDetailPage() {
                     <span className="shrink-0 text-black">{formatCurrency(it.cost)}</span>
                   </div>
                 ))}
-                <div className="flex justify-between pt-1 font-semibold">
-                  <span>Total (rounded)</span>
-                  <span>{formatCurrency(property.rehabCost)}</span>
+                <div className="mt-3 space-y-2 border-t border-black/[0.06] pt-3">
+                  <div className="flex justify-between font-semibold text-black">
+                    <span>Spot repairs (used in deal)</span>
+                    <span>{formatCurrency(val.localizedRehabCost ?? property.rehabCost)}</span>
+                  </div>
+                  {(val.wholeHouseCosmeticCost ?? 0) > 0 && (
+                    <div className="flex justify-between text-sm text-app-subtle">
+                      <span>Full-house cosmetic refresh</span>
+                      <span>{formatCurrency(val.wholeHouseCosmeticCost!)}</span>
+                    </div>
+                  )}
+                  {(val.fullRefreshRehabCost ?? 0) > (val.localizedRehabCost ?? property.rehabCost) && (
+                    <div className="flex justify-between font-semibold text-emerald-700">
+                      <span>Full refresh (spot + whole cosmetic)</span>
+                      <span>{formatCurrency(val.fullRefreshRehabCost!)}</span>
+                    </div>
+                  )}
                 </div>
               </div>
             </Card>

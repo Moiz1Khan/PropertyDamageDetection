@@ -108,6 +108,7 @@ def _analyze(prop: Property, db: Session) -> dict:
         baths=prop.baths,
         gallery_urls=list(prop.gallery_images or []),
         image_rooms=list(prop.image_rooms or []),
+        year_built=prop.year_built,
         db=db,
     )
 

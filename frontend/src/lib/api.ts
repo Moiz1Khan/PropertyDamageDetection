@@ -120,6 +120,11 @@ export type ApiProperty = {
     rentSource?: string
     neighborhoodSources?: Record<string, string>
     rehabNote?: string
+    localizedRehabCost?: number
+    wholeHouseCosmeticCost?: number
+    fullRefreshRehabCost?: number
+    cosmeticRatePerSqft?: number
+    cosmeticAnnualIncreasePct?: number
   }
   warnings?: string[]
   createdAt: string
