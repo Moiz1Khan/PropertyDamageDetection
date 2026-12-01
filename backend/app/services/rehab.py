@@ -46,11 +46,12 @@ def _round_total(n: float) -> float:
 
 
 def cosmetic_rate_per_sqft(year_built: int | None) -> float:
-    """Base $5/sqft cosmetic rate, compounded +4% per year since year built."""
+    """$5/sqft base; each year since built adds 4% of $5 (i.e. +$0.20/sqft per year)."""
     if not year_built or year_built < 1700 or year_built > date.today().year:
         return COSMETIC_BASE_PER_SQFT
     years = date.today().year - year_built
-    return COSMETIC_BASE_PER_SQFT * ((1.0 + COSMETIC_ANNUAL_INCREASE) ** years)
+    annual_step = COSMETIC_BASE_PER_SQFT * COSMETIC_ANNUAL_INCREASE
+    return COSMETIC_BASE_PER_SQFT + years * annual_step
 
 
 def _area_from_box(box: list[float] | None) -> float | None:
@@ -126,9 +127,11 @@ def estimate(
 
     rate = cosmetic_rate_per_sqft(year_built)
     cosmetic_whole = round(sqft * rate / 50) * 50
+    annual_step = COSMETIC_BASE_PER_SQFT * COSMETIC_ANNUAL_INCREASE
     years_note = ""
     if year_built and 1700 <= year_built <= date.today().year:
-        years_note = f", +4%/yr since {year_built}"
+        years = date.today().year - year_built
+        years_note = f", +${annual_step:.2f}/sqft/yr × {years} yr since {year_built}"
     items.append(
         {
             "label": "Full-house cosmetic refresh (paint, cleaning, fixtures)",
