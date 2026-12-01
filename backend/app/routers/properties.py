@@ -87,7 +87,7 @@ def get_property(
 
 RESULT_FIELDS = [
     "rehab_cost", "arv", "monthly_rent", "profit", "roi", "max_offer", "strategy", "rank_score",
-    "damages", "comps", "neighborhood", "analysis_log", "photo_analyses", "rehab_items", "valuation", "warnings",
+    "damages", "comps", "rent_comps", "neighborhood", "analysis_log", "photo_analyses", "rehab_items", "valuation", "warnings",
 ]
 
 
@@ -163,7 +163,7 @@ def create_property(
         image_url=gallery[0] if gallery else "",
         gallery_images=gallery,
         image_rooms=_clean_rooms(body.image_rooms, len(gallery)),
-        damages=[], comps=[], neighborhood={}, analysis_log=[], photo_analyses=[], rehab_items=[],
+        damages=[], comps=[], rent_comps=[], neighborhood={}, analysis_log=[], photo_analyses=[], rehab_items=[],
         valuation={}, warnings=[],
     )
     stages = ["Property saved as draft"]

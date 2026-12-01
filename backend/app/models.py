@@ -51,6 +51,7 @@ class Property(Base):
     rank_score: Mapped[float] = mapped_column(Float, default=0)
     damages: Mapped[dict | list] = mapped_column(JSON, default=list)
     comps: Mapped[dict | list] = mapped_column(JSON, default=list)
+    rent_comps: Mapped[list] = mapped_column(JSON, default=list)
     neighborhood: Mapped[dict] = mapped_column(JSON, default=dict)
     analysis_log: Mapped[list] = mapped_column(JSON, default=list)
     gallery_images: Mapped[list] = mapped_column(JSON, default=list)

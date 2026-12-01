@@ -136,6 +136,17 @@ export type ApiProperty = {
   rankScore: number
   damages: ApiDamage[]
   comps: { id: string; address: string; salePrice: number; distance: number; sqft: number; soldDate: string }[]
+  rentComps?: {
+    id: string
+    address: string
+    rentPrice: number
+    distance: number
+    sqft: number
+    listedDate: string
+    status?: string
+    beds?: number | null
+    baths?: number | null
+  }[]
   neighborhood: {
     medianPrice: number | null
     medianRent: number | null

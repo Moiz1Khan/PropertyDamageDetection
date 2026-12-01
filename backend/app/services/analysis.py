@@ -220,11 +220,15 @@ def run_full_analysis(
     log.append(f"[done] ARV {_money(arv)} = current value ({value_source}) + {_money(rehab_est['repairs'])} of repairs")
 
     rc_configured = rentcast.configured()
-    rc_rent = rentcast.fetch_rent_estimate(
+    rc_rent_payload = rentcast.fetch_rent_avm(
         full_address=full_address, property_type=property_type, beds=beds, baths=baths, sqft=sqft
     )
+    rc_rent = rentcast.rent_amount(rc_rent_payload)
+    rent_comps = rentcast.normalize_rent_comps(rc_rent_payload, subject_sqft=sqft)
     if rc_configured and rc_rent is None:
         log.append("[warning] RentCast rent lookup failed for this address")
+    elif rent_comps:
+        log.append(f"[done] {len(rent_comps)} rental comp(s) from RentCast")
     rent, rent_source = _rent(
         list_price,
         sqft,
@@ -299,6 +303,7 @@ def run_full_analysis(
         "rank_score": rank,
         "damages": findings,
         "comps": comps,
+        "rent_comps": rent_comps,
         "neighborhood": neighborhood,
         "analysis_log": log,
         "photo_analyses": photos,

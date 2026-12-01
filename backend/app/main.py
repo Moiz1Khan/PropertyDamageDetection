@@ -23,6 +23,7 @@ _ADDED_PROPERTY_COLUMNS = {
     "rehab_items": "JSON",
     "valuation": "JSON",
     "warnings": "JSON",
+    "rent_comps": "JSON",
 }
 
 

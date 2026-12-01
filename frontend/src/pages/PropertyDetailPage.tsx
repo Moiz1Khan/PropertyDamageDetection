@@ -391,6 +391,51 @@ export function PropertyDetailPage() {
               </table>
             </div>}
           </Card>
+
+          <Card>
+            <h2 className="font-medium text-black">Rental Comparables</h2>
+            <p className="mt-1 text-sm text-app-muted">
+              {(property.rentComps?.length ?? 0) > 0
+                ? 'Long-term rental listings from RentCast near this property (±100 sqft when available)'
+                : 'No rental comps for this address yet. Re-run analysis with RentCast configured, or data was unavailable.'}
+            </p>
+            {(property.rentComps?.length ?? 0) > 0 && (
+              <div className="table-scroll">
+                <table className="mt-4 w-full min-w-[640px] text-sm">
+                  <thead>
+                    <tr className="border-b border-black/[0.06] text-left text-app-muted">
+                      <th className="pb-3 font-medium">Address</th>
+                      <th className="pb-3 font-medium">Rent / mo</th>
+                      <th className="pb-3 font-medium">Sqft</th>
+                      <th className="pb-3 font-medium">$/sqft/mo</th>
+                      <th className="pb-3 font-medium">Beds/Baths</th>
+                      <th className="pb-3 font-medium">Distance</th>
+                      <th className="pb-3 font-medium">Listed</th>
+                      <th className="pb-3 font-medium">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {property.rentComps!.map((c) => (
+                      <tr key={c.id} className="border-b border-black/[0.06]/50">
+                        <td className="py-3 text-black">{c.address}</td>
+                        <td className="py-3 font-medium">{formatCurrency(c.rentPrice)}</td>
+                        <td className="py-3">{c.sqft ? c.sqft.toLocaleString() : '—'}</td>
+                        <td className="py-3">
+                          {c.sqft ? `$${(c.rentPrice / c.sqft).toFixed(2)}` : '—'}
+                        </td>
+                        <td className="py-3 text-app-muted">
+                          {c.beds != null ? `${c.beds}/${c.baths ?? '—'}` : '—'}
+                        </td>
+                        <td className="py-3">{c.distance} mi</td>
+                        <td className="py-3 text-app-muted">{c.listedDate}</td>
+                        <td className="py-3 text-app-muted">{c.status ?? '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
         </div>
 
         <div className="space-y-6">

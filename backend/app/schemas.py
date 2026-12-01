@@ -57,6 +57,18 @@ class CompOut(BaseModel):
     soldDate: str
 
 
+class RentCompOut(BaseModel):
+    id: str
+    address: str
+    rentPrice: float
+    distance: float
+    sqft: int
+    listedDate: str
+    status: str = "—"
+    beds: int | None = None
+    baths: float | None = None
+
+
 class NeighborhoodOut(BaseModel):
     medianPrice: float | None = None
     medianRent: float | None = None
@@ -119,6 +131,7 @@ class PropertyOut(BaseModel):
     rankScore: float
     damages: list[DamageOut]
     comps: list[CompOut]
+    rentComps: list[RentCompOut] = []
     neighborhood: NeighborhoodOut
     analysisLog: list[str] = []
     imageRooms: list[str] = []
@@ -187,6 +200,7 @@ def property_to_out(p) -> PropertyOut:
         rankScore=p.rank_score,
         damages=[DamageOut(**{k: v for k, v in d.items() if k in DamageOut.model_fields}) for d in (p.damages or [])],
         comps=[CompOut(**c) for c in (p.comps or [])],
+        rentComps=[RentCompOut(**{k: v for k, v in c.items() if k in RentCompOut.model_fields}) for c in (p.rent_comps or [])],
         neighborhood=NeighborhoodOut(**{k: nb.get(k) for k in NeighborhoodOut.model_fields}),
         analysisLog=[_public_log_line(line) for line in (p.analysis_log or [])],
         imageRooms=list(p.image_rooms or []),
