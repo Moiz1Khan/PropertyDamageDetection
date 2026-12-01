@@ -34,6 +34,26 @@ sudo systemctl restart offmarketstream-api
 
 The admin **Model training** page shows **Modal GPU: ready** when both are set.
 
+`modal profile activate ryzenop5155` is only for your **local** Modal CLI. Production uses `MODAL_TOKEN_ID` + `MODAL_TOKEN_SECRET` on the server (or GitHub Actions secrets on deploy). The profile name is not sent to the API.
+
+## 2b. Credits and billing (Starter)
+
+Modal **Starter** includes about **$30/month in free compute credits** ([pricing](https://modal.com/pricing)). Usage is **pay-as-you-go by the second** while a GPU/CPU container is actually running — not while the admin UI shows progress on Lightsail.
+
+Typical GPUs for our YOLO fine-tune (small dataset, ~10–15 epochs):
+
+| GPU | Approx. $/hour | ~10 min job | 4 demo runs (~40 min GPU total) |
+|-----|----------------|-------------|----------------------------------|
+| **T4** (recommended for demo) | ~$0.59 | ~$0.10 | **~$0.40** |
+| **L4** | ~$0.80 | ~$0.13 | ~$0.50 |
+| **A10** | ~$1.10 | ~$0.18 | ~$0.75 |
+
+So with **$30 free credits**, four short presentation runs on a **T4** should stay well inside the free bucket unless you run long jobs or many retries. Check **Modal dashboard → Workspace → Usage** for the exact “42%” / dollar meter — that is Modal-side compute only (not Lightsail or RentCast).
+
+Set a **workspace budget** in Modal if you want a hard cap (e.g. $5) so training cannot burn past your comfort zone before we wire the worker.
+
+**Today:** even with tokens on the server, training is still the **demo/simulated** path until `ml/modal_train.py` is hooked up; Modal credits are **not** consumed until that GPU job runs.
+
 ## 3. AWS (already planned)
 
 Same file or GitHub secrets:

@@ -21,11 +21,13 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           AWS_REGION: ${{ secrets.AWS_REGION }}
           TRAIN_S3_BUCKET: ${{ secrets.TRAIN_S3_BUCKET }}
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
         with:
           host: ${{ secrets.LIGHTSAIL_HOST }}
           username: ${{ secrets.LIGHTSAIL_USER }}
           key: ${{ secrets.LIGHTSAIL_SSH_KEY }}
-          envs: GEMINI_API_KEY,AWS_ACCESS_KEY_ID,AWS_SECRET_ACCESS_KEY,AWS_REGION,TRAIN_S3_BUCKET
+          envs: GEMINI_API_KEY,AWS_ACCESS_KEY_ID,AWS_SECRET_ACCESS_KEY,AWS_REGION,TRAIN_S3_BUCKET,MODAL_TOKEN_ID,MODAL_TOKEN_SECRET
           command_timeout: 25m
           script: |
             set -e
@@ -59,6 +61,8 @@ jobs:
             append_env AWS_SECRET_ACCESS_KEY "$AWS_SECRET_ACCESS_KEY"
             append_env AWS_REGION "${AWS_REGION:-us-east-1}"
             append_env TRAIN_S3_BUCKET "$TRAIN_S3_BUCKET"
+            append_env MODAL_TOKEN_ID "$MODAL_TOKEN_ID"
+            append_env MODAL_TOKEN_SECRET "$MODAL_TOKEN_SECRET"
 
             # One-time: give nginx enough time for photo analysis (default 60s is too short).
             NGINX_CONF=/etc/nginx/sites-available/offmarketstream
