@@ -38,19 +38,6 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const isAdmin = user?.role === 'admin'
-  const [trainBanner, setTrainBanner] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (!isAdmin || user?.email !== 'admin@offmarketstream.com') return
-    api
-      .trainingStatus()
-      .then((s) => {
-        if (s.canStart && s.readyCount >= s.minSamples) {
-          setTrainBanner(`${s.readyCount} labels ready — you can start model training.`)
-        }
-      })
-      .catch(() => {})
-  }, [isAdmin, user?.email])
 
   const handleLogout = () => {
     logout()
@@ -157,7 +144,20 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
 export function DashboardLayout() {
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [trainBanner, setTrainBanner] = useState<string | null>(null)
   const { user } = useAuth()
+
+  useEffect(() => {
+    if (user?.role !== 'admin' || user?.email !== 'admin@offmarketstream.com') return
+    api
+      .trainingStatus()
+      .then((s) => {
+        if (s.canStart && s.readyCount >= s.minSamples) {
+          setTrainBanner(`${s.readyCount} labels ready — you can start model training.`)
+        }
+      })
+      .catch(() => {})
+  }, [user?.role, user?.email])
 
   return (
     <div className="flex min-h-screen bg-app-bg">
