@@ -449,16 +449,7 @@ export function PropertyDetailPage() {
                       <td className="pt-3" colSpan={1}>
                         Average (used in deal)
                       </td>
-                      <td className="pt-3">
-                        {formatCurrency(
-                          Math.round(
-                            (property.rentComps!.reduce((s, c) => s + c.rentPrice, 0) /
-                              property.rentComps!.length /
-                              25) *
-                              25,
-                          ),
-                        )}
-                      </td>
+                      <td className="pt-3">{formatCurrency(property.monthlyRent)}</td>
                       <td className="pt-3" colSpan={6} />
                     </tr>
                   </tfoot>
