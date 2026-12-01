@@ -72,9 +72,21 @@ def training_status(
     active = (
         db.query(TrainingRun)
         .filter(TrainingRun.status.in_(("queued", "running")))
+        .filter(TrainingRun.phase.notin_(("failed", "completed")))
         .order_by(TrainingRun.created_at.desc())
         .first()
     )
+    if active is None:
+        # Clear stuck rows (e.g. crashed worker left status=running, phase=failed)
+        stuck = (
+            db.query(TrainingRun)
+            .filter(TrainingRun.status.in_(("queued", "running")))
+            .filter(TrainingRun.phase.in_(("failed", "completed")))
+            .all()
+        )
+        for row in stuck:
+            row.status = "failed" if row.phase == "failed" else "completed"
+            db.commit()
     can = ready >= settings.training_min_samples and runs_done < settings.training_max_runs and active is None
     msg = ""
     if runs_done >= settings.training_max_runs:

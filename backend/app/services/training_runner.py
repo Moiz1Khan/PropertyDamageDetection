@@ -169,6 +169,7 @@ def start_run(db: Session) -> TrainingRun:
     active = (
         db.query(TrainingRun)
         .filter(TrainingRun.status.in_(("queued", "running")))
+        .filter(TrainingRun.phase.notin_(("failed", "completed")))
         .first()
     )
     if active:
