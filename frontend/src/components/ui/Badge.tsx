@@ -26,12 +26,17 @@ export function Badge({
   )
 }
 
-export function StatusBadge({ status }: { status: 'analyzing' | 'complete' | 'draft' | 'Active' | 'Pending' }) {
+export function StatusBadge({
+  status,
+}: {
+  status: 'analyzing' | 'complete' | 'draft' | 'Active' | 'Inactive' | 'Pending'
+}) {
   const map = {
     analyzing: { variant: 'info' as const, label: 'Analyzing' },
     complete: { variant: 'success' as const, label: 'Complete' },
     draft: { variant: 'default' as const, label: 'Draft' },
     Active: { variant: 'success' as const, label: 'Active' },
+    Inactive: { variant: 'danger' as const, label: 'Inactive' },
     Pending: { variant: 'warning' as const, label: 'Pending' },
   }
   const { variant, label } = map[status]

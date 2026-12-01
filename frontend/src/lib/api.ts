@@ -295,7 +295,42 @@ export const api = {
       (r) => ({ ...r, property: normalizeProperty(r.property) }),
     ),
   rankings: () => request<ApiProperty[]>('/rankings').then((ps) => ps.map(normalizeProperty)),
-  adminUsers: () => request<ApiUser[]>('/admin/users'),
+  adminUsers: (params?: { q?: string; role?: string; status?: string }) => {
+    const qs = new URLSearchParams()
+    if (params?.q) qs.set('q', params.q)
+    if (params?.role && params.role !== 'all') qs.set('role', params.role)
+    if (params?.status && params.status !== 'all') qs.set('status', params.status)
+    const tail = qs.toString() ? `?${qs}` : ''
+    return request<ApiUser[]>(`/admin/users${tail}`)
+  },
+  adminCreateUser: (body: {
+    name: string
+    email: string
+    password: string
+    role: string
+    status?: string
+  }) => request<ApiUser>('/admin/users', { method: 'POST', body: JSON.stringify(body) }),
+  adminUpdateUser: (id: string, body: { name?: string; role?: string; status?: string }) =>
+    request<ApiUser>(`/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  adminDeleteUser: (id: string) => request<{ deleted: boolean }>(`/admin/users/${id}`, { method: 'DELETE' }),
+  adminResetUserPassword: (
+    id: string,
+    body: { password?: string; issueResetLink?: boolean },
+  ) =>
+    request<{ mode: string; temporaryPassword?: string; resetPath?: string; expiresInHours?: number }>(
+      `/admin/users/${id}/reset-password`,
+      { method: 'POST', body: JSON.stringify({ password: body.password, issue_reset_link: body.issueResetLink }) },
+    ),
+  passwordResetRequest: (email: string) =>
+    request<{ message: string; resetPath: string | null }>('/auth/password-reset/request', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+  passwordResetConfirm: (token: string, password: string) =>
+    request<{ message: string }>('/auth/password-reset/confirm', {
+      method: 'POST',
+      body: JSON.stringify({ token, password }),
+    }),
   adminSettings: () => request<AdminSettingsPayload>('/admin/settings'),
   adminSettingsPatch: (body: { values: Record<string, unknown> }) =>
     request<AdminSettingsPayload>('/admin/settings', { method: 'PATCH', body: JSON.stringify(body) }),

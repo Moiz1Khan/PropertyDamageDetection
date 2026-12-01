@@ -2,7 +2,7 @@ import re
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
 class TokenOut(BaseModel):
@@ -32,6 +32,36 @@ class RegisterIn(BaseModel):
     email: EmailStr
     password: str = Field(min_length=6)
     role: Literal["investor", "agent", "lender"] = "investor"
+
+
+class PasswordResetRequestIn(BaseModel):
+    email: EmailStr
+
+
+class PasswordResetConfirmIn(BaseModel):
+    token: str = Field(min_length=10)
+    password: str = Field(min_length=6)
+
+
+class AdminCreateUserIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    email: EmailStr
+    password: str = Field(min_length=6)
+    role: Literal["investor", "agent", "admin", "lender"] = "investor"
+    status: Literal["Active", "Inactive"] = "Active"
+
+
+class AdminUpdateUserIn(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    role: Literal["investor", "agent", "admin", "lender"] | None = None
+    status: Literal["Active", "Inactive"] | None = None
+
+
+class AdminResetPasswordIn(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    password: str | None = Field(default=None, min_length=6)
+    issue_reset_link: bool = Field(default=False, alias="issueResetLink")
 
 
 class DamageOut(BaseModel):
