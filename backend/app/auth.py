@@ -24,7 +24,10 @@ def verify_password(plain: str, hashed: str) -> bool:
 
 
 def create_access_token(user_id: str) -> str:
-    expire = datetime.utcnow() + timedelta(minutes=settings.access_token_expire_minutes)
+    from .services import runtime_settings as rs
+
+    minutes = int(rs.get("access_token_expire_minutes"))
+    expire = datetime.utcnow() + timedelta(minutes=minutes)
     return jwt.encode(
         {"sub": user_id, "exp": expire},
         settings.secret_key,
@@ -49,6 +52,8 @@ def get_current_user(
     user = db.get(User, user_id)
     if not user:
         raise HTTPException(status_code=401, detail="User not found")
+    if (user.status or "").strip().lower() != "active":
+        raise HTTPException(status_code=403, detail="Account is deactivated. Contact an administrator.")
     return user
 
 

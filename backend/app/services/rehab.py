@@ -10,6 +10,7 @@ from datetime import date
 from typing import Any
 
 from ..config import settings
+from . import runtime_settings as rs
 
 # category -> (fixed cost per repair, cost per affected sqft)
 UNIT_COSTS: dict[str, tuple[float, float]] = {
@@ -35,7 +36,7 @@ SEVERITY_MULT = {"low": 0.75, "medium": 1.0, "high": 1.6}
 DEFAULT_AREA = {"low": 5.0, "medium": 15.0, "high": 40.0}
 # YOLO box area (fraction of image) → approximate affected surface in sqft
 BOX_VISIBLE_SURFACE_SQFT = 120.0
-CONTINGENCY = 0.10
+CONTINGENCY = 0.10  # default; use contingency_pct() at runtime
 SEVERITY_RANK = {"low": 0, "medium": 1, "high": 2}
 
 
@@ -47,10 +48,14 @@ def _round_total(n: float) -> float:
 
 def cosmetic_rate_per_sqft() -> float:
     """Inflation on the published cosmetic rate: base $/sqft in cosmetic_base_year, +4% of base each later calendar year."""
-    base = settings.cosmetic_base_per_sqft
-    step = base * settings.cosmetic_annual_increase_pct
-    years = max(0, date.today().year - settings.cosmetic_base_year)
+    base = float(rs.get("cosmetic_base_per_sqft"))
+    step = base * float(rs.get("cosmetic_annual_increase_pct"))
+    years = max(0, date.today().year - int(rs.get("cosmetic_base_year")))
     return base + years * step
+
+
+def contingency_pct() -> float:
+    return float(rs.get("contingency_pct"))
 
 
 def _area_from_box(box: list[float] | None) -> float | None:
@@ -120,9 +125,9 @@ def estimate(findings: list[dict], sqft: int, photos_assessed: bool) -> dict[str
 
     rate = cosmetic_rate_per_sqft()
     cosmetic_whole = round(sqft * rate / 50) * 50
-    base = settings.cosmetic_base_per_sqft
-    annual_step = base * settings.cosmetic_annual_increase_pct
-    years_inflation = max(0, date.today().year - settings.cosmetic_base_year)
+    base = float(rs.get("cosmetic_base_per_sqft"))
+    annual_step = base * float(rs.get("cosmetic_annual_increase_pct"))
+    years_inflation = max(0, date.today().year - int(rs.get("cosmetic_base_year")))
     items.append(
         {
             "label": "Full-house cosmetic refresh (paint, cleaning, fixtures)",
@@ -130,7 +135,7 @@ def estimate(findings: list[dict], sqft: int, photos_assessed: bool) -> dict[str
             "severity": "low",
             "detail": (
                 f"{sqft:,} sqft × ${rate:.2f}/sqft "
-                f"(${base}/sqft in {settings.cosmetic_base_year}; +{settings.cosmetic_annual_increase_pct:.0%} of ${base} "
+                f"(${base}/sqft in {rs.get('cosmetic_base_year')}; +{float(rs.get('cosmetic_annual_increase_pct')):.0%} of ${base} "
                 f"= +${annual_step:.2f}/sqft each year; {years_inflation} yr inflation)"
             ),
             "cost": cosmetic_whole,
@@ -144,7 +149,7 @@ def estimate(findings: list[dict], sqft: int, photos_assessed: bool) -> dict[str
     cosmetic_item = items[-1]
 
     if has_localized:
-        contingency = max(50, round(localized_subtotal * CONTINGENCY / 50) * 50)
+        contingency = max(50, round(localized_subtotal * contingency_pct() / 50) * 50)
         contingency_item = {
             "label": "Contingency (10%) on detected repairs",
             "category": "contingency",
@@ -160,7 +165,7 @@ def estimate(findings: list[dict], sqft: int, photos_assessed: bool) -> dict[str
             "Deal rehab uses detected-area repairs only. Full-house cosmetic is shown for a whole refresh scenario."
         )
     else:
-        contingency = round(cosmetic_whole * CONTINGENCY / 50) * 50
+        contingency = round(cosmetic_whole * contingency_pct() / 50) * 50
         contingency_item = {
             "label": "Contingency (10%) on cosmetic refresh",
             "category": "contingency",
@@ -187,8 +192,8 @@ def estimate(findings: list[dict], sqft: int, photos_assessed: bool) -> dict[str
         "wholeHouseCosmeticCost": float(cosmetic_whole),
         "fullRefreshRehabCost": full_refresh_total,
         "cosmeticRatePerSqft": round(rate, 2),
-        "cosmeticAnnualIncreasePct": settings.cosmetic_annual_increase_pct,
-        "cosmeticBaseYear": settings.cosmetic_base_year,
-        "cosmeticBasePerSqft": settings.cosmetic_base_per_sqft,
+        "cosmeticAnnualIncreasePct": rs.get("cosmetic_annual_increase_pct"),
+        "cosmeticBaseYear": rs.get("cosmetic_base_year"),
+        "cosmeticBasePerSqft": rs.get("cosmetic_base_per_sqft"),
         "note": note,
     }

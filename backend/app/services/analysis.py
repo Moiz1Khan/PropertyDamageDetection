@@ -15,7 +15,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from ..config import settings
-from . import deal_engine, rehab, rentcast
+from . import deal_engine, rehab, rentcast, runtime_settings as rs
 from .damage_pipeline import analyze_photos
 
 # Regional estimate tables (Texas metros only). Used only when live data is missing, and labelled as such.
@@ -203,25 +203,35 @@ def run_full_analysis(
 
     # 3. Market data
     full_address = rentcast.format_full_address(address, city, state, zip_code)
-    rc_value = rentcast.fetch_value_and_comps(
-        full_address=full_address, property_type=property_type, beds=beds, baths=baths, sqft=sqft
+    rc_value = (
+        rentcast.fetch_value_and_comps(
+            full_address=full_address, property_type=property_type, beds=beds, baths=baths, sqft=sqft
+        )
+        if rentcast.market_enabled()
+        else None
     )
     comps = rentcast.normalize_comps(rc_value, subject_sqft=sqft) if rc_value else []
-    if not rentcast.configured():
+    if not rentcast.market_enabled():
+        log.append("[info] Market data disabled in system settings")
+    elif not rentcast.configured():
         log.append("[info] Comparable sales unavailable — RentCast API key not configured")
     elif rc_value is None:
         log.append("[warning] RentCast lookup failed for this address")
     else:
-        log.append(f"[done] {len(comps)} comparable sale(s) from RentCast within ±{rentcast.COMP_SQFT_TOLERANCE} sqft")
+        log.append(f"[done] {len(comps)} comparable sale(s) from RentCast within ±{rentcast.comp_sqft_tolerance()} sqft")
 
     avm = rentcast.avm_price(rc_value) if rc_value else None
     as_is, value_source = _as_is_value(list_price, sqft, city, avm, comps, warnings)
     arv = float(round((as_is + rehab_est["repairs"]) / 1000) * 1000)
     log.append(f"[done] ARV {_money(arv)} = current value ({value_source}) + {_money(rehab_est['repairs'])} of repairs")
 
-    rc_configured = rentcast.configured()
-    rc_rent_payload = rentcast.fetch_rent_avm(
-        full_address=full_address, property_type=property_type, beds=beds, baths=baths, sqft=sqft
+    rc_configured = rentcast.market_enabled() and rentcast.configured()
+    rc_rent_payload = (
+        rentcast.fetch_rent_avm(
+            full_address=full_address, property_type=property_type, beds=beds, baths=baths, sqft=sqft
+        )
+        if rc_configured
+        else None
     )
     rc_rent = rentcast.rent_amount(rc_rent_payload)
     rent_comps = rentcast.normalize_rent_comps(rc_rent_payload, subject_sqft=sqft)
@@ -261,8 +271,8 @@ def run_full_analysis(
     max_offer = deal_engine.compute_max_offer(
         arv,
         rehab_cost,
-        arv_rule_pct=settings.mao_arv_rule_pct,
-        wholesale_fee=settings.wholesale_fee,
+        arv_rule_pct=rs.get("mao_arv_rule_pct"),
+        wholesale_fee=rs.get("wholesale_fee"),
     )
     purchase_price = deal_engine.effective_purchase_price(list_price, max_offer)
     if list_price > max_offer and max_offer > 0:
@@ -273,9 +283,21 @@ def run_full_analysis(
         log.append(
             f"[info] Ask {_money(list_price)} > MAO {_money(max_offer)} — using {_money(purchase_price)} for deal math"
         )
-    profit = deal_engine.compute_profit(arv, purchase_price, rehab_cost)
-    roi = deal_engine.compute_roi(profit, purchase_price, rehab_cost)
-    strategy = deal_engine.recommend_strategy(roi, profit, rent, purchase_price, neighborhood["appreciation"])
+    closing_pct = float(rs.get("closing_cost_pct"))
+    selling_pct = float(rs.get("selling_cost_pct"))
+    profit = deal_engine.compute_profit(
+        arv, purchase_price, rehab_cost, selling_cost_pct=selling_pct, closing_pct=closing_pct
+    )
+    roi = deal_engine.compute_roi(profit, purchase_price, rehab_cost, closing_pct=closing_pct)
+    strategy = deal_engine.recommend_strategy(
+        roi,
+        profit,
+        rent,
+        purchase_price,
+        neighborhood["appreciation"],
+        flip_min_roi=float(rs.get("flip_min_roi")),
+        flip_min_profit=float(rs.get("flip_min_profit")),
+    )
     sev = [{"low": 0.25, "medium": 0.55, "high": 0.85}[f["severity"]] for f in findings]
     rank = deal_engine.compute_rank_score(
         roi,
@@ -287,7 +309,7 @@ def run_full_analysis(
     )
     log.append(
         f"[done] MAO (max offer) {_money(max_offer)} = "
-        f"{int(settings.mao_arv_rule_pct * 100)}%×ARV - rehab - {_money(settings.wholesale_fee)} wholesale fee"
+        f"{int(rs.get('mao_arv_rule_pct') * 100)}%×ARV - rehab - {_money(rs.get('wholesale_fee'))} wholesale fee"
     )
     log.append(f"[done] Deal metrics: profit {_money(profit)}, ROI {roi}%, strategy {strategy}")
 
@@ -336,8 +358,8 @@ def run_full_analysis(
             "cosmeticAnnualIncreasePct": rehab_est["cosmeticAnnualIncreasePct"],
             "cosmeticBaseYear": rehab_est["cosmeticBaseYear"],
             "cosmeticBasePerSqft": rehab_est["cosmeticBasePerSqft"],
-            "maoArvRulePct": settings.mao_arv_rule_pct,
-            "wholesaleFee": settings.wholesale_fee,
+            "maoArvRulePct": rs.get("mao_arv_rule_pct"),
+            "wholesaleFee": rs.get("wholesale_fee"),
             "askingPrice": list_price,
             "purchasePrice": purchase_price,
             "askingExceedsMao": list_price > max_offer and max_offer > 0,

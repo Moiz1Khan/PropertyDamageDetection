@@ -7,9 +7,10 @@ from sqlalchemy import inspect, text
 
 from .config import UPLOAD_ROOT, settings
 from .database import Base, SessionLocal, engine
-from .routers import admin, auth, properties, training_admin, uploads
+from .routers import admin, admin_settings, auth, properties, training_admin, uploads
 from .seed import seed_if_empty
 from .services import damage_inference, gemini_vision, rentcast
+from .services import runtime_settings
 
 # Must exist before StaticFiles is mounted (mount checks at import time).
 (UPLOAD_ROOT / "property").mkdir(parents=True, exist_ok=True)
@@ -42,6 +43,8 @@ async def lifespan(_: FastAPI):
     db = SessionLocal()
     try:
         seed_if_empty(db)
+        runtime_settings.ensure_seeded(db)
+        runtime_settings.load(db)
     finally:
         db.close()
     yield
@@ -61,6 +64,7 @@ app.include_router(auth.router, prefix="/api")
 app.include_router(properties.router, prefix="/api")
 app.include_router(uploads.router, prefix="/api")
 app.include_router(admin.router, prefix="/api")
+app.include_router(admin_settings.router, prefix="/api")
 app.include_router(training_admin.router, prefix="/api")
 app.mount("/api/uploads", StaticFiles(directory=str(UPLOAD_ROOT)), name="uploads")
 

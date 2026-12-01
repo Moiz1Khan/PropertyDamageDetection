@@ -1,111 +1,261 @@
+import { useCallback, useEffect, useState } from 'react'
 import { Card } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
 import { Input, Select } from '../components/ui/Input'
-import { Settings, Database, Cpu, Globe, Shield } from 'lucide-react'
+import { Settings, Shield, Cpu, Globe, Database, Info } from 'lucide-react'
+import { api, type AdminSettingsPayload } from '../lib/api'
+
+const LABELS: Record<string, string> = {
+  mao_arv_rule_pct: 'MAO ARV rule (0–1, e.g. 0.7 = 70%)',
+  wholesale_fee: 'Wholesale fee ($)',
+  closing_cost_pct: 'Closing cost % (decimal)',
+  selling_cost_pct: 'Selling cost % (decimal)',
+  cosmetic_base_per_sqft: 'Cosmetic refresh $/sqft (base)',
+  cosmetic_annual_increase_pct: 'Cosmetic annual increase (decimal)',
+  cosmetic_base_year: 'Cosmetic base year',
+  contingency_pct: 'Contingency % (decimal)',
+  flip_min_roi: 'Min ROI for flip strategy (%)',
+  flip_min_profit: 'Min profit for flip ($)',
+  gemini_model: 'Gemini model name',
+  gemini_max_images: 'Max photos for detailed AI scan',
+  gemini_rpm_limit: 'Gemini rate limit (req/min)',
+  ai_vision_enabled: 'AI vision enabled',
+  upload_max_files: 'Max upload files per batch',
+  upload_max_mb: 'Max file size (MB)',
+  rentcast_enabled: 'RentCast market data enabled',
+  rentcast_max_radius_miles: 'Comps search radius (miles)',
+  comp_sqft_tolerance: 'Sqft tolerance for comps',
+  default_market_region: 'Default market region',
+  access_token_expire_minutes: 'Login token expiry (minutes)',
+  registration_open: 'Allow new signups',
+  default_registration_role: 'Default role for new users',
+}
+
+const GROUP_TITLES: Record<string, string> = {
+  deal: 'Deal parameters',
+  ai: 'AI / CV',
+  upload: 'Upload limits',
+  market: 'Market data',
+  app: 'App & security',
+}
 
 export function AdminSettingsPage() {
+  const [data, setData] = useState<AdminSettingsPayload | null>(null)
+  const [draft, setDraft] = useState<Record<string, string>>({})
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [saved, setSaved] = useState(false)
+
+  const load = useCallback(() => {
+    api.adminSettings().then((d) => {
+      setData(d)
+      const next: Record<string, string> = {}
+      for (const [k, v] of Object.entries(d.values)) {
+        next[k] = typeof v === 'boolean' ? (v ? 'true' : 'false') : String(v)
+      }
+      setDraft(next)
+    }).catch((e) => setError(e.message))
+  }, [])
+
+  useEffect(() => {
+    load()
+  }, [load])
+
+  const save = async () => {
+    setBusy(true)
+    setError('')
+    setSaved(false)
+    try {
+      const values: Record<string, unknown> = {}
+      if (!data) return
+      for (const key of Object.keys(data.values)) {
+        const raw = draft[key]
+        const prev = data.values[key]
+        if (typeof prev === 'boolean') {
+          values[key] = raw === 'true'
+        } else if (typeof prev === 'number') {
+          values[key] = Number(raw)
+        } else if (Array.isArray(prev)) {
+          values[key] = raw.split(',').map((s) => s.trim()).filter(Boolean)
+        } else {
+          values[key] = raw
+        }
+      }
+      const updated = await api.adminSettingsPatch({ values })
+      setData(updated)
+      setSaved(true)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Save failed')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const reset = async () => {
+    if (!confirm('Reset all settings to defaults?')) return
+    setBusy(true)
+    setError('')
+    try {
+      const updated = await api.adminSettingsReset()
+      setData(updated)
+      const next: Record<string, string> = {}
+      for (const [k, v] of Object.entries(updated.values)) {
+        next[k] = typeof v === 'boolean' ? (v ? 'true' : 'false') : String(v)
+      }
+      setDraft(next)
+      setSaved(true)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Reset failed')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const renderField = (key: string, value: unknown) => {
+    const label = LABELS[key] ?? key
+    if (typeof value === 'boolean' || key === 'ai_vision_enabled' || key === 'registration_open' || key === 'rentcast_enabled') {
+      return (
+        <Select
+          key={key}
+          label={label}
+          value={draft[key] ?? 'true'}
+          onChange={(e) => setDraft((d) => ({ ...d, [key]: e.target.value }))}
+          options={[
+            { value: 'true', label: 'Yes / On' },
+            { value: 'false', label: 'No / Off' },
+          ]}
+        />
+      )
+    }
+    if (key === 'default_registration_role') {
+      return (
+        <Select
+          key={key}
+          label={label}
+          value={draft[key] ?? 'investor'}
+          onChange={(e) => setDraft((d) => ({ ...d, [key]: e.target.value }))}
+          options={[
+            { value: 'investor', label: 'Investor' },
+            { value: 'agent', label: 'Agent' },
+          ]}
+        />
+      )
+    }
+    if (key === 'default_market_region') {
+      return (
+        <Select
+          key={key}
+          label={label}
+          value={draft[key] ?? 'texas'}
+          onChange={(e) => setDraft((d) => ({ ...d, [key]: e.target.value }))}
+          options={[
+            { value: 'texas', label: 'Texas' },
+            { value: 'california', label: 'California' },
+            { value: 'florida', label: 'Florida' },
+          ]}
+        />
+      )
+    }
+    if (key === 'gemini_model') {
+      return (
+        <Input
+          key={key}
+          label={label}
+          value={draft[key] ?? ''}
+          onChange={(e) => setDraft((d) => ({ ...d, [key]: e.target.value }))}
+        />
+      )
+    }
+    return (
+      <Input
+        key={key}
+        label={label}
+        type="number"
+        step={key.includes('pct') || key === 'mao_arv_rule_pct' ? '0.01' : '1'}
+        value={draft[key] ?? ''}
+        onChange={(e) => setDraft((d) => ({ ...d, [key]: e.target.value }))}
+      />
+    )
+  }
+
+  if (!data) {
+    return <p className="text-sm text-app-muted">Loading settings…</p>
+  }
+
   return (
     <div className="space-y-8">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-black">System Settings</h1>
         <p className="mt-1 text-sm text-app-muted">
-          Configure integrations, defaults, and platform behavior
+          Saved in the database and applied to analysis, uploads, and signups. API keys stay in server env only.
         </p>
       </div>
 
-      <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-        <Shield className="mt-0.5 h-4 w-4 shrink-0" />
-        Admin-only configuration panel. Changes here would affect all users in production.
-      </div>
+      {error && <Card className="border-red-200 bg-red-50 text-sm text-red-800">{error}</Card>}
+      {saved && <Card className="border-emerald-200 bg-emerald-50 text-sm text-emerald-800">Settings saved.</Card>}
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-black/[0.04]">
-              <Database className="h-5 w-5 text-app-subtle" />
-            </div>
-            <div>
-              <h2 className="font-medium text-black">Database</h2>
-              <p className="text-sm text-app-muted">PostgreSQL connection</p>
-            </div>
-          </div>
+      <Card>
+        <div className="flex items-center gap-3">
+          <Info className="h-5 w-5 text-app-subtle" />
+          <h2 className="font-medium text-black">System status (read-only)</h2>
+        </div>
+        <ul className="mt-3 grid gap-1 text-sm text-app-muted sm:grid-cols-2">
+          <li>Version: {data.system.appVersion}</li>
+          <li>Damage model: {data.system.damageModel}</li>
+          <li>Gemini key: {data.system.geminiConfigured ? 'configured' : 'missing'}</li>
+          <li>AI vision toggle: {data.system.geminiEnabled ? 'on' : 'off'}</li>
+          <li>RentCast key: {data.system.rentcastConfigured ? 'configured' : 'missing'}</li>
+          <li>Market data toggle: {data.system.rentcastEnabled ? 'on' : 'off'}</li>
+          <li>Database: {data.system.database}</li>
+          <li>Users: {data.system.totalUsers} · Properties: {data.system.totalProperties}</li>
+          <li>Uptime: {Math.floor(data.system.uptimeSeconds / 60)} min</li>
+        </ul>
+      </Card>
+
+      {Object.entries(data.groups).map(([group, keys]) => (
+        <Card key={group}>
+          <motionHeader group={group} />
           <div className="mt-6 space-y-4">
-            <Input label="Host" defaultValue="localhost:5432" />
-            <Input label="Database name" defaultValue="offmarketstream_db" />
-            <Input label="Connection pool size" type="number" defaultValue="10" />
+            {keys.map((key) => renderField(key, data.values[key]))}
           </div>
         </Card>
+      ))}
 
+      {data.recentAudit.length > 0 && (
         <Card>
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-black/[0.04]">
-              <Cpu className="h-5 w-5 text-app-subtle" />
-            </div>
-            <div>
-              <h2 className="font-medium text-black">ML / CV Services</h2>
-              <p className="text-sm text-app-muted">Inference endpoints</p>
-            </div>
-          </div>
-          <div className="mt-6 space-y-4">
-            <Input label="CV Service URL" defaultValue="http://localhost:8001/detect" />
-            <Input label="ML Service URL" defaultValue="http://localhost:8002/predict" />
-            <Select
-              label="CV model version"
-              options={[
-                { value: 'v1', label: 'DamageNet v1.0' },
-                { value: 'v2', label: 'DamageNet v2.0 (beta)' },
-              ]}
-            />
-          </div>
+          <h2 className="font-medium text-black">Recent changes (audit)</h2>
+          <ul className="mt-3 max-h-48 space-y-2 overflow-y-auto text-xs text-app-muted">
+            {data.recentAudit.map((a) => (
+              <li key={a.id}>
+                <span className="font-medium text-black">{a.settingKey}</span> · {a.createdAt.slice(0, 19)}Z
+              </li>
+            ))}
+          </ul>
         </Card>
-
-        <Card>
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-black/[0.04]">
-              <Globe className="h-5 w-5 text-app-subtle" />
-            </div>
-            <div>
-              <h2 className="font-medium text-black">Market Data API</h2>
-              <p className="text-sm text-app-muted">Comps and neighborhood feeds</p>
-            </div>
-          </div>
-          <div className="mt-6 space-y-4">
-            <Input label="API Key" type="password" defaultValue="••••••••••••" />
-            <Input label="Comps search radius (miles)" type="number" defaultValue="0.5" />
-            <Select
-              label="Default market region"
-              options={[
-                { value: 'tx', label: 'Texas' },
-                { value: 'ca', label: 'California' },
-                { value: 'fl', label: 'Florida' },
-              ]}
-            />
-          </div>
-        </Card>
-
-        <Card>
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-black/[0.04]">
-              <Settings className="h-5 w-5 text-app-subtle" />
-            </div>
-            <div>
-              <h2 className="font-medium text-black">Analysis Defaults</h2>
-              <p className="text-sm text-app-muted">Deal calculation parameters</p>
-            </div>
-          </div>
-          <div className="mt-6 space-y-4">
-            <Input label="Default closing costs (%)" type="number" defaultValue="3" />
-            <Input label="Default holding period (months)" type="number" defaultValue="6" />
-            <Input label="Min ROI threshold (%)" type="number" defaultValue="15" />
-            <Input label="Max rehab % of ARV" type="number" defaultValue="30" />
-          </div>
-        </Card>
-      </div>
+      )}
 
       <div className="flex justify-end gap-3">
-        <Button variant="ghost">Reset to defaults</Button>
-        <Button variant="primary">Save changes</Button>
+        <Button variant="ghost" onClick={reset} disabled={busy}>
+          Reset to defaults
+        </Button>
+        <Button variant="primary" onClick={save} disabled={busy}>
+          Save changes
+        </Button>
       </div>
+    </div>
+  )
+}
+
+function motionHeader({ group }: { group: string }) {
+  const icon =
+    group === 'deal' ? Settings : group === 'ai' ? Cpu : group === 'market' ? Globe : group === 'app' ? Shield : Database
+  const Icon = icon
+  return (
+    <div className="flex items-center gap-3">
+      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-black/[0.04]">
+        <Icon className="h-5 w-5 text-app-subtle" />
+      </div>
+      <h2 className="font-medium text-black">{GROUP_TITLES[group] ?? group}</h2>
     </div>
   )
 }

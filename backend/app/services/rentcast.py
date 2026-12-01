@@ -12,7 +12,17 @@ from ..config import settings
 logger = logging.getLogger(__name__)
 
 BASE = "https://api.rentcast.io/v1"
-COMP_SQFT_TOLERANCE = 100
+from . import runtime_settings as rs
+
+COMP_SQFT_TOLERANCE = 100  # fallback until cache loaded
+
+
+def comp_sqft_tolerance() -> int:
+    return int(rs.get("comp_sqft_tolerance"))
+
+
+def market_enabled() -> bool:
+    return bool(rs.get("rentcast_enabled")) and bool(settings.rentcast_api_key)
 
 PROP_TYPE_MAP = {
     "Single Family": "Single Family",
@@ -40,7 +50,7 @@ def fetch_value_and_comps(
     baths: float,
     sqft: int,
 ) -> dict[str, Any] | None:
-    if not settings.rentcast_api_key:
+    if not market_enabled():
         return None
     params: dict[str, Any] = {
         "address": full_address,
@@ -49,7 +59,7 @@ def fetch_value_and_comps(
         "bathrooms": baths,
         "squareFootage": sqft,
         "compCount": 25,
-        "maxRadius": 2.0,
+        "maxRadius": float(rs.get("rentcast_max_radius_miles")),
         "daysOld": 365,
         "lookupSubjectAttributes": True,
     }
@@ -75,7 +85,7 @@ def fetch_rent_avm(
     comp_count: int = 15,
 ) -> dict[str, Any] | None:
     """Full RentCast long-term rent AVM JSON (estimate + rental comparables)."""
-    if not settings.rentcast_api_key:
+    if not market_enabled():
         return None
     params: dict[str, Any] = {
         "address": full_address,
@@ -179,8 +189,10 @@ def average_rent_comps(comps: list[dict[str, Any]]) -> float | None:
 def filter_comps_by_sqft(
     comps: list[dict[str, Any]],
     subject_sqft: int,
-    tolerance: int = COMP_SQFT_TOLERANCE,
+    tolerance: int | None = None,
 ) -> list[dict[str, Any]]:
+    if tolerance is None:
+        tolerance = comp_sqft_tolerance()
     if subject_sqft <= 0:
         return comps
     lo = subject_sqft - tolerance

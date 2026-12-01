@@ -22,6 +22,7 @@ from PIL import Image
 from sqlalchemy.orm import Session
 
 from ..config import settings
+from . import runtime_settings as rs
 from ..models import ImageAnalysisCache
 
 logger = logging.getLogger(__name__)
@@ -96,7 +97,7 @@ YOLO_BLOCK = """5. yolo_review: a separate detector model proposed these boxes (
 
 
 def configured() -> bool:
-    return bool(settings.gemini_api_key)
+    return bool(settings.gemini_api_key) and bool(rs.get("ai_vision_enabled"))
 
 
 class _RateLimiter:
@@ -111,7 +112,7 @@ class _RateLimiter:
                 now = time.monotonic()
                 while self._calls and now - self._calls[0] > 60:
                     self._calls.popleft()
-                if len(self._calls) < settings.gemini_rpm_limit:
+                if len(self._calls) < int(rs.get("gemini_rpm_limit")):
                     self._calls.append(now)
                     return True
                 wait = 60 - (now - self._calls[0]) + 0.1
@@ -164,7 +165,7 @@ def _call(image_jpeg: bytes, prompt: str) -> dict:
         },
     }
     headers = {"x-goog-api-key": settings.gemini_api_key}
-    url = API_URL.format(model=settings.gemini_model)
+    url = API_URL.format(model=str(rs.get("gemini_model")))
     last_error = "unknown error"
     for attempt in range(2):
         if not _limiter.acquire():
@@ -237,7 +238,7 @@ def _clean(data: dict) -> dict:
 
 def cache_key(path: Path) -> str:
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
-    return hashlib.sha256(f"{digest}:{settings.gemini_model}:{PROMPT_VERSION}".encode()).hexdigest()
+    return hashlib.sha256(f"{digest}:{rs.get('gemini_model')}:{PROMPT_VERSION}".encode()).hexdigest()
 
 
 def get_cached(key: str, db: Session) -> dict | None:
@@ -252,7 +253,7 @@ def get_cached(key: str, db: Session) -> dict | None:
 
 def store(key: str, result: dict, db: Session) -> None:
     data = {k: v for k, v in result.items() if k != "cached"}
-    db.merge(ImageAnalysisCache(image_hash=key, model=settings.gemini_model, result=data))
+    db.merge(ImageAnalysisCache(image_hash=key, model=str(rs.get("gemini_model")), result=data))
     db.commit()
 
 

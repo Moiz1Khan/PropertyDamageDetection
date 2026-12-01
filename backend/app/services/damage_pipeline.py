@@ -13,7 +13,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from ..config import settings
-from . import damage_inference, gemini_vision
+from . import damage_inference, gemini_vision, runtime_settings as rs
 from .image_cv import PROPERTY_SCORE_THRESHOLD, classify_scene, path_from_upload_url, property_photo_score
 
 logger = logging.getLogger(__name__)
@@ -183,8 +183,9 @@ def analyze_photos(urls: list[str], rooms: list[str], db: Session) -> list[dict]
         j["yolo"] = damage_inference.detect_boxes(j["path"])
         if not ai_on:
             j["note"] = ""
-        elif j["i"] >= settings.gemini_max_images:
-            j["note"] = f"Detailed scan limited to the first {settings.gemini_max_images} photos — base detection only"
+        elif j["i"] >= int(rs.get("gemini_max_images")):
+            max_img = int(rs.get("gemini_max_images"))
+            j["note"] = f"Detailed scan limited to the first {max_img} photos — base detection only"
         else:
             j["key"] = gemini_vision.cache_key(j["path"])
             j["ai"] = gemini_vision.get_cached(j["key"], db)

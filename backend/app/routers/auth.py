@@ -17,6 +17,8 @@ def login(body: LoginIn, db: Annotated[Session, Depends(get_db)]):
     user = db.query(User).filter(User.email == body.email.lower()).first()
     if not user or not verify_password(body.password, user.hashed_password):
         raise HTTPException(status_code=401, detail="Invalid email or password")
+    if (user.status or "").strip().lower() != "active":
+        raise HTTPException(status_code=403, detail="Account is deactivated. Contact an administrator.")
     token = create_access_token(user.id)
     return TokenOut(
         access_token=token,
@@ -26,15 +28,24 @@ def login(body: LoginIn, db: Annotated[Session, Depends(get_db)]):
 
 @router.post("/register", response_model=TokenOut)
 def register(body: RegisterIn, db: Annotated[Session, Depends(get_db)]):
+    from ..services import runtime_settings as rs
+
+    if not rs.get("registration_open"):
+        raise HTTPException(status_code=403, detail="New registrations are closed.")
     email = body.email.lower()
     if db.query(User).filter(User.email == email).first():
         raise HTTPException(status_code=400, detail="Email already registered")
+    role = body.role or rs.get("default_registration_role")
+    if role not in ("investor", "agent", "admin"):
+        role = "investor"
+    if role == "admin":
+        role = "investor"
     user = User(
         id=str(uuid.uuid4()),
         name=body.name,
         email=email,
         hashed_password=hash_password(body.password),
-        role=body.role,
+        role=role,
         status="Active",
     )
     db.add(user)

@@ -76,6 +76,32 @@ export type ApiUser = {
   status?: string
 }
 
+export type AdminSettingsPayload = {
+  values: Record<string, unknown>
+  groups: Record<string, string[]>
+  system: {
+    appVersion: string
+    apiHealth: string
+    damageModel: string
+    geminiConfigured: boolean
+    geminiEnabled: boolean
+    rentcastConfigured: boolean
+    rentcastEnabled: boolean
+    database: string
+    totalUsers: number
+    totalProperties: number
+    uptimeSeconds: number
+  }
+  recentAudit: {
+    id: string
+    userId: string
+    settingKey: string
+    oldValue: string
+    newValue: string
+    createdAt: string
+  }[]
+}
+
 export type TrainingStatus = {
   readyCount: number
   minSamples: number
@@ -270,6 +296,11 @@ export const api = {
     ),
   rankings: () => request<ApiProperty[]>('/rankings').then((ps) => ps.map(normalizeProperty)),
   adminUsers: () => request<ApiUser[]>('/admin/users'),
+  adminSettings: () => request<AdminSettingsPayload>('/admin/settings'),
+  adminSettingsPatch: (body: { values: Record<string, unknown> }) =>
+    request<AdminSettingsPayload>('/admin/settings', { method: 'PATCH', body: JSON.stringify(body) }),
+  adminSettingsReset: () =>
+    request<AdminSettingsPayload>('/admin/settings/reset', { method: 'POST' }),
   trainingStatus: () => request<TrainingStatus>('/admin/training/status'),
   trainingBackfill: () => request<{ ingested: number }>('/admin/training/backfill', { method: 'POST' }),
   trainingStart: () => request<TrainingRun>('/admin/training/start', { method: 'POST' }),

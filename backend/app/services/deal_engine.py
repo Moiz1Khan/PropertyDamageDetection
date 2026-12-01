@@ -8,14 +8,20 @@ def compute_total_investment(list_price: float, rehab_cost: float, closing_pct: 
     return list_price + rehab_cost + closing
 
 
-def compute_profit(arv: float, list_price: float, rehab_cost: float, selling_cost_pct: float = 0.06) -> float:
+def compute_profit(
+    arv: float,
+    list_price: float,
+    rehab_cost: float,
+    selling_cost_pct: float = 0.06,
+    closing_pct: float = 0.03,
+) -> float:
     selling = arv * selling_cost_pct
-    total_in = compute_total_investment(list_price, rehab_cost)
+    total_in = compute_total_investment(list_price, rehab_cost, closing_pct=closing_pct)
     return round(arv - selling - total_in, 0)
 
 
-def compute_roi(profit: float, list_price: float, rehab_cost: float) -> float:
-    invested = compute_total_investment(list_price, rehab_cost)
+def compute_roi(profit: float, list_price: float, rehab_cost: float, closing_pct: float = 0.03) -> float:
+    invested = compute_total_investment(list_price, rehab_cost, closing_pct=closing_pct)
     if invested <= 0:
         return 0.0
     return round((profit / invested) * 100, 1)
@@ -48,6 +54,9 @@ def recommend_strategy(
     monthly_rent: float,
     list_price: float,
     appreciation: float | None,
+    *,
+    flip_min_roi: float = 15,
+    flip_min_profit: float = 25000,
 ) -> str:
     """
     flip      - strong resale margin: ROI >= 15% and at least $25k profit
@@ -58,7 +67,7 @@ def recommend_strategy(
     rent_yield = (monthly_rent * 12 / list_price) * 100 if list_price else 0
     appr = appreciation if appreciation is not None else 0
 
-    if roi >= 15 and profit >= 25000:
+    if roi >= flip_min_roi and profit >= flip_min_profit:
         return "flip"
     if rent_yield >= 8:
         return "rent"
