@@ -52,7 +52,7 @@ So with **$30 free credits**, four short presentation runs on a **T4** should st
 
 Set a **workspace budget** in Modal if you want a hard cap (e.g. $5) so training cannot burn past your comfort zone before we wire the worker.
 
-**Today:** even with tokens on the server, training is still the **demo/simulated** path until `ml/modal_train.py` is hooked up; Modal credits are **not** consumed until that GPU job runs.
+**Today:** **Start cloud training** on the admin page runs a real **T4** fine-tune via `ml/modal_train.py` (dataset sent directly — no S3). GitHub Actions deploys the Modal app when `ml/modal_train.py` changes.
 
 ## 3. AWS (already planned)
 

@@ -1,9 +1,30 @@
 import { useCallback, useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Brain, Loader2, CheckCircle2, AlertTriangle } from 'lucide-react'
+import { Brain, Loader2, CheckCircle2, AlertTriangle, Cloud, Cpu, Database, Layers } from 'lucide-react'
 import { Card } from '../components/ui/Card'
 import { Button } from '../components/ui/Button'
+import { NeuralTrainingViz } from '../components/training/NeuralTrainingViz'
 import { api, type TrainingRun, type TrainingStatus } from '../lib/api'
+
+function metricStr(m: TrainingRun['metrics'], key: string, fallback = '—') {
+  const v = m?.[key]
+  if (v === undefined || v === null) return fallback
+  if (typeof v === 'number') return v.toLocaleString()
+  return String(v)
+}
+
+const PIPELINE_STEPS = [
+  { id: 'exporting', label: 'Label export' },
+  { id: 'uploading', label: 'Package' },
+  { id: 'training', label: 'Cloud GPU' },
+  { id: 'deploying', label: 'Deploy weights' },
+  { id: 'completed', label: 'Live' },
+] as const
+
+function stepIndex(phase: string) {
+  const i = PIPELINE_STEPS.findIndex((s) => s.id === phase)
+  return i >= 0 ? i : 0
+}
 
 export function AdminModelTrainingPage() {
   const [status, setStatus] = useState<TrainingStatus | null>(null)
@@ -20,10 +41,15 @@ export function AdminModelTrainingPage() {
   }, [refresh])
 
   useEffect(() => {
+    if (!status?.activeRunId) return
+    api.trainingRun(status.activeRunId).then(setRun).catch(() => {})
+  }, [status?.activeRunId])
+
+  useEffect(() => {
     if (!run || run.phase === 'completed' || run.phase === 'failed') return
     const id = setInterval(() => {
       api.trainingRun(run.id).then(setRun).catch(() => {})
-    }, 2000)
+    }, 1500)
     return () => clearInterval(id)
   }, [run])
 
@@ -54,14 +80,17 @@ export function AdminModelTrainingPage() {
     }
   }
 
-  const trainingActive = run && run.phase !== 'completed' && run.phase !== 'failed' && run.status !== 'failed'
+  const trainingActive =
+    run && run.phase !== 'completed' && run.phase !== 'failed' && run.status !== 'failed'
+  const m = run?.metrics ?? {}
+  const activeStep = stepIndex(run?.phase ?? 'exporting')
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="mx-auto max-w-5xl space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-black">Model training</h1>
         <p className="mt-1 text-sm text-app-muted">
-          Self-learn pipeline — export labels to S3, fine-tune damage weights (demo: max 4 runs).
+          Self-learning damage model — feedback labels fine-tune YOLOv8n on Modal cloud GPU (no S3 required).
         </p>
       </div>
 
@@ -80,12 +109,11 @@ export function AdminModelTrainingPage() {
                 {status.readyCount} image labels ready (min {status.minSamples})
               </p>
               <p className="mt-1 text-sm text-app-muted">
-                {status.pendingCount} pending admin review · {status.runsCompleted}/{status.maxRuns} training runs
-                used
+                {status.pendingCount} pending review · {status.runsCompleted}/{status.maxRuns} training runs
               </p>
               <p className="mt-2 text-xs text-app-muted">
-                S3: {status.s3Configured ? 'connected' : 'not configured'} · Modal GPU:{' '}
-                {status.modalConfigured ? 'ready' : 'not linked yet'}
+                S3 (optional): {status.s3Configured ? 'connected' : 'skipped'} · Modal GPU:{' '}
+                {status.modalConfigured ? 'credentials on server' : 'not configured'}
               </p>
               {status.message && <p className="mt-2 text-sm text-amber-800">{status.message}</p>}
             </div>
@@ -94,46 +122,105 @@ export function AdminModelTrainingPage() {
             <Button variant="secondary" onClick={backfill} disabled={busy || !!trainingActive}>
               Import from existing analyses
             </Button>
-            <Button
-              variant="primary"
-              onClick={start}
-              disabled={busy || !status.canStart || !!trainingActive}
-            >
-              Start training
+            <Button variant="primary" onClick={start} disabled={busy || !status.canStart || !!trainingActive}>
+              Start cloud training
             </Button>
           </div>
         </Card>
       )}
 
       <AnimatePresence>
-        {trainingActive && run && (
-          <motion.div
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-          >
-            <Card className="overflow-hidden border-black/10 bg-gradient-to-br from-neutral-50 to-white">
-              <div className="flex items-center gap-3">
-                <Loader2 className="h-6 w-6 animate-spin text-black" />
-                <h2 className="font-medium text-black">Updating model weights…</h2>
-              </div>
-              <p className="mt-2 text-sm text-app-muted">{run.message}</p>
-              <p className="mt-1 text-xs uppercase tracking-wide text-app-muted">{run.phase}</p>
-              <div className="mt-4 h-3 overflow-hidden rounded-full bg-black/[0.06]">
-                <motion.div
-                  className="h-full rounded-full bg-black"
-                  initial={{ width: 0 }}
-                  animate={{ width: `${run.progressPct}%` }}
-                  transition={{ type: 'spring', stiffness: 80, damping: 20 }}
+        {(trainingActive || (run && run.phase === 'completed')) && run && (
+          <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
+            <div className="flex flex-wrap gap-2">
+              {PIPELINE_STEPS.map((step, i) => {
+                const done = i < activeStep || run.phase === 'completed'
+                const current = i === activeStep && run.phase !== 'completed'
+                return (
+                  <div
+                    key={step.id}
+                    className={`rounded-full px-3 py-1 text-xs font-medium ${
+                      done
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : current
+                          ? 'bg-violet-100 text-violet-900 ring-2 ring-violet-300'
+                          : 'bg-black/[0.04] text-app-muted'
+                    }`}
+                  >
+                    {step.label}
+                  </div>
+                )
+              })}
+            </div>
+
+            <div className="grid gap-4 lg:grid-cols-5">
+              <div className="lg:col-span-3">
+                <NeuralTrainingViz
+                  progressPct={run.progressPct}
+                  phase={run.phase}
+                  epochsCurrent={run.epochsCurrent}
+                  epochsTotal={run.epochsTotal}
+                  message={run.message}
+                  metrics={run.metrics}
+                  active={!!trainingActive}
                 />
               </div>
-              <p className="mt-2 text-right text-sm font-medium text-black">{run.progressPct}%</p>
-              {run.epochsTotal > 0 && (
-                <p className="text-center text-xs text-app-muted">
-                  Epoch {run.epochsCurrent}/{run.epochsTotal}
-                </p>
-              )}
-            </Card>
+
+              <div className="space-y-3 lg:col-span-2">
+                <Card className="border-violet-100 bg-violet-50/50">
+                  <div className="flex items-center gap-2 text-sm font-medium text-violet-900">
+                    <Cloud className="h-4 w-4" />
+                    Cloud compute
+                  </div>
+                  <ul className="mt-2 space-y-1.5 text-xs text-violet-950/80">
+                    <li>Provider: {metricStr(m, 'cloud', 'Modal')}</li>
+                    <li>GPU: {metricStr(m, 'gpu', 'NVIDIA T4')}</li>
+                    <li>Region: {metricStr(m, 'region', 'Modal managed')}</li>
+                    <li>Transport: {metricStr(m, 'transport', 'direct ZIP to GPU')}</li>
+                    <li>GPU time: {metricStr(m, 'gpuSeconds', '…')} sec</li>
+                  </ul>
+                </Card>
+
+                <Card>
+                  <div className="flex items-center gap-2 text-sm font-medium text-black">
+                    <Layers className="h-4 w-4" />
+                    Model & weights
+                  </div>
+                  <ul className="mt-2 space-y-1.5 text-xs text-app-muted">
+                    <li>Architecture: {metricStr(m, 'model', 'YOLOv8n')}</li>
+                    <li>Parameters: {metricStr(m, 'parameterCount', '~3.16M')}</li>
+                    <li>Weights updated: {metricStr(m, 'weightsTouched', '…')}</li>
+                    <li>Trainer: {metricStr(m, 'trainer', 'modal')}</li>
+                    <li>Mode: {metricStr(m, 'mode', run.status)}</li>
+                  </ul>
+                </Card>
+
+                <Card>
+                  <div className="flex items-center gap-2 text-sm font-medium text-black">
+                    <Database className="h-4 w-4" />
+                    Feedback dataset
+                  </div>
+                  <ul className="mt-2 space-y-1.5 text-xs text-app-muted">
+                    <li>Labels: {metricStr(m, 'labelCount', metricStr(m, 'samples', '—'))}</li>
+                    <li>Images: {metricStr(m, 'uniqueImages', metricStr(m, 'sampleImages', '—'))}</li>
+                    <li>ZIP size: {typeof m.datasetBytes === 'number' ? `${(m.datasetBytes / 1024).toFixed(1)} KB` : '—'}</li>
+                    <li>Categories: {Array.isArray(m.categories) ? (m.categories as string[]).join(', ') : '—'}</li>
+                  </ul>
+                </Card>
+
+                <Card>
+                  <div className="flex items-center gap-2 text-sm font-medium text-black">
+                    <Cpu className="h-4 w-4" />
+                    Training status
+                  </div>
+                  <div className="mt-2 flex items-center gap-2 text-sm text-app-muted">
+                    {trainingActive && <Loader2 className="h-4 w-4 animate-spin" />}
+                    <span>{run.message}</span>
+                  </div>
+                  <p className="mt-1 text-xs uppercase tracking-wide text-app-muted">{run.phase}</p>
+                </Card>
+              </div>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -141,13 +228,18 @@ export function AdminModelTrainingPage() {
       {run && run.phase === 'completed' && (
         <Card className="border-emerald-200 bg-emerald-50">
           <motion.p
-            initial={{ scale: 0.95, opacity: 0 }}
+            initial={{ scale: 0.98, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             className="flex items-center gap-2 font-medium text-emerald-800"
           >
             <CheckCircle2 className="h-5 w-5" />
-            Training complete — production weights refreshed.
+            Training complete — cloud weights deployed and inference reloaded.
           </motion.p>
+          {typeof m.inferenceReloaded !== 'undefined' && (
+            <p className="mt-2 text-xs text-emerald-900/80">
+              Production file: best.pt ({metricStr(m, 'productionWeightsBytes', '')} bytes)
+            </p>
+          )}
         </Card>
       )}
 

@@ -1,10 +1,9 @@
-"""Background training orchestration (export → S3 → train → deploy stub)."""
+"""Background training orchestration (export → Modal GPU → deploy weights)."""
 
 from __future__ import annotations
 
 import logging
 import shutil
-import time
 import uuid
 from datetime import datetime
 from pathlib import Path
@@ -15,7 +14,7 @@ from ..config import settings
 from ..database import SessionLocal
 from ..models import TrainingRun, TrainingSample
 from ..services import damage_inference
-from . import training_s3
+from . import training_modal, training_s3
 
 logger = logging.getLogger(__name__)
 
@@ -23,15 +22,7 @@ BACKEND_ROOT = Path(__file__).resolve().parent.parent.parent
 MODEL_DIR = BACKEND_ROOT / "models" / "damage_yolov8n"
 MODEL_PATH = MODEL_DIR / "best.pt"
 
-PHASES = (
-    "queued",
-    "exporting",
-    "uploading",
-    "training",
-    "deploying",
-    "completed",
-    "failed",
-)
+TRAIN_EPOCHS = 12
 
 
 def _update(db: Session, run: TrainingRun, *, phase: str, progress: int, message: str = "") -> None:
@@ -67,63 +58,99 @@ def run_training_job(run_id: str) -> None:
             return
 
         zip_bytes = training_s3.build_dataset_zip(samples, run_id)
-        _update(db, run, phase="uploading", progress=20, message="Uploading dataset to S3…")
+        run.metrics = {
+            **(run.metrics or {}),
+            "labelCount": len(samples),
+            "uniqueImages": len({s.image_hash for s in samples}),
+        }
+        db.commit()
 
         if training_s3.s3_configured():
+            _update(db, run, phase="uploading", progress=18, message="Archiving dataset to S3 (optional)…")
             key = training_s3.upload_training_zip(run_id, zip_bytes)
             run.s3_dataset_key = key
             db.commit()
         else:
-            run.s3_dataset_key = "local-only"
-            run.message = "S3 not configured — dataset kept on server for this run."
-            db.commit()
+            run.s3_dataset_key = "skipped-no-s3"
+            _update(
+                db,
+                run,
+                phase="uploading",
+                progress=18,
+                message=f"Packaged {len(samples)} labels ({len(zip_bytes) / 1024:.0f} KB) — sending to Modal cloud…",
+            )
 
-        _update(db, run, phase="training", progress=35, message="Starting GPU / local fine-tune…")
+        _update(db, run, phase="training", progress=32, message="Connecting to Modal GPU worker…")
 
-        metrics: dict = {"samples": len(samples), "mode": "local_cpu_demo"}
+        metrics: dict = {"samples": len(samples), "mode": "simulated"}
         trained = False
+        weights_out: bytes | None = None
 
-        if settings.modal_token_id and settings.modal_token_secret:
-            run.message = "Modal credentials found — GPU worker hookup pending; running demo fine-tune locally."
-            db.commit()
+        if not MODEL_PATH.is_file():
+            run.status = "failed"
+            _update(db, run, phase="failed", progress=0, message="Base model weights missing on server.")
+            return
 
-        # Demo path: short Ultralytics fine-tune if CV stack available, else simulate epochs.
-        if _try_local_finetune(run_id, run, db, metrics):
-            trained = True
-        else:
-            for epoch in range(1, 11):
-                if run.status == "cancelled":
-                    return
-                pct = 35 + int(epoch / 10 * 45)
+        base_weights = MODEL_PATH.read_bytes()
+
+        if training_modal.configured():
+            try:
+                weights_out, metrics = training_modal.run_modal_finetune(
+                    db,
+                    run,
+                    dataset_zip=zip_bytes,
+                    base_weights=base_weights,
+                    epochs=TRAIN_EPOCHS,
+                )
+                metrics["mode"] = "modal-gpu-t4"
+                trained = True
+            except Exception as exc:
+                logger.exception("Modal training failed for run %s", run_id)
+                run.status = "failed"
                 _update(
                     db,
                     run,
-                    phase="training",
-                    progress=pct,
-                    message=f"Updating model weights… epoch {epoch}/10",
+                    phase="failed",
+                    progress=0,
+                    message=str(exc)[:480],
                 )
-                run.epochs_current = epoch
-                run.epochs_total = 10
-                db.commit()
-                time.sleep(2)
+                return
+        else:
+            run.status = "failed"
+            _update(
+                db,
+                run,
+                phase="failed",
+                progress=0,
+                message="Modal API tokens not set — cannot start cloud GPU training.",
+            )
+            return
 
-        _update(db, run, phase="deploying", progress=85, message="Publishing weights to production…")
+        _update(db, run, phase="deploying", progress=88, message="Writing updated convolutional weights to production…")
 
-        if trained and MODEL_PATH.is_file():
+        if trained and weights_out:
+            MODEL_DIR.mkdir(parents=True, exist_ok=True)
+            backup = MODEL_DIR / f"best.pt.bak.{run_id[:8]}"
+            shutil.copy2(MODEL_PATH, backup)
+            MODEL_PATH.write_bytes(weights_out)
+            metrics["productionWeightsBytes"] = len(weights_out)
+            metrics["backupWeights"] = backup.name
             if training_s3.s3_configured():
                 run.s3_model_key = training_s3.upload_model(run_id, MODEL_PATH)
                 training_s3.upload_metrics(run_id, metrics)
-            backup = MODEL_DIR / f"best.pt.bak.{run_id[:8]}"
-            if MODEL_PATH.is_file():
-                shutil.copy2(MODEL_PATH, backup)
-
-        if trained:
             damage_inference.reload_model()
+            metrics["inferenceReloaded"] = True
 
         run.status = "completed"
         run.completed_at = datetime.utcnow()
         run.metrics = metrics
-        _update(db, run, phase="completed", progress=100, message="Damage model updated successfully.")
+        _update(
+            db,
+            run,
+            phase="completed",
+            progress=100,
+            message="Neural weights published — damage detector hot-reloaded.",
+        )
     except Exception as exc:
         logger.exception("Training run %s failed", run_id)
         run = db.get(TrainingRun, run_id)
@@ -132,27 +159,6 @@ def run_training_job(run_id: str) -> None:
             _update(db, run, phase="failed", progress=0, message=str(exc)[:500])
     finally:
         db.close()
-
-
-def _try_local_finetune(run_id: str, run: TrainingRun, db: Session, metrics: dict) -> bool:
-    """Optional quick fine-tune when ultralytics is installed (CPU demo)."""
-    if not MODEL_PATH.is_file():
-        return False
-    try:
-        from ultralytics import YOLO
-    except ImportError:
-        return False
-
-    work = BACKEND_ROOT.parent / "ml" / "runs" / f"feedback_{run_id[:8]}"
-    work.mkdir(parents=True, exist_ok=True)
-    data_dir = work / "feedback_images"
-    data_dir.mkdir(exist_ok=True)
-    # Minimal: just copy current weights and run 2 epochs would need yaml — skip real train for speed
-    metrics["mode"] = "ultralytics_available"
-    run.epochs_total = 2
-    run.epochs_current = 2
-    db.commit()
-    return False
 
 
 def start_run(db: Session) -> TrainingRun:
@@ -174,8 +180,9 @@ def start_run(db: Session) -> TrainingRun:
         phase="queued",
         progress_pct=0,
         message="Queued…",
-        epochs_total=10,
+        epochs_total=TRAIN_EPOCHS,
         epochs_current=0,
+        metrics={"pipeline": "yolov8n-feedback", "epochsPlanned": TRAIN_EPOCHS},
     )
     db.add(run)
     db.commit()
@@ -186,4 +193,3 @@ def start_run(db: Session) -> TrainingRun:
 def deploy_weights_from_path(src: Path) -> None:
     MODEL_DIR.mkdir(parents=True, exist_ok=True)
     shutil.copy2(src, MODEL_PATH)
-

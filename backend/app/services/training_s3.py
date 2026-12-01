@@ -53,6 +53,8 @@ def upload_metrics(run_id: str, metrics: dict) -> str:
 
 def build_dataset_zip(samples: list, run_id: str) -> bytes:
     """Package images + YOLO txt labels into a zip (demo-sized)."""
+    categories = sorted({str(getattr(s, "category", None) or "damage") for s in samples})
+    cat_to_id = {c: i for i, c in enumerate(categories)}
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         manifest = []
@@ -67,12 +69,18 @@ def build_dataset_zip(samples: list, run_id: str) -> bytes:
             yc = ((y1 + y2) / 2)
             bw = x2 - x1
             bh = y2 - y1
-            class_id = 0
+            class_id = cat_to_id.get(str(getattr(s, "category", None) or "damage"), 0)
             label_line = f"{class_id} {xc:.6f} {yc:.6f} {bw:.6f} {bh:.6f}\n"
             arc_lbl = f"labels/{s.image_hash[:16]}_{i}.txt"
             zf.writestr(arc_lbl, label_line)
             manifest.append(
                 {"image": arc_img, "label": arc_lbl, "category": s.category, "property_id": s.property_id}
             )
-        zf.writestr("manifest.json", json.dumps({"run_id": run_id, "samples": manifest}, indent=2))
+        zf.writestr(
+            "manifest.json",
+            json.dumps(
+                {"run_id": run_id, "categories": categories, "samples": manifest},
+                indent=2,
+            ),
+        )
     return buf.getvalue()
