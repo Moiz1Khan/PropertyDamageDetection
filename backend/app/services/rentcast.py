@@ -167,6 +167,15 @@ def normalize_rent_comps(
     return comps[:12]
 
 
+def average_rent_comps(comps: list[dict[str, Any]]) -> float | None:
+    """Simple mean of monthly rent across normalized rental comps (nearest $25)."""
+    prices = [float(c["rentPrice"]) for c in comps if float(c.get("rentPrice") or 0) > 0]
+    if not prices:
+        return None
+    avg = sum(prices) / len(prices)
+    return float(round(avg / 25) * 25)
+
+
 def filter_comps_by_sqft(
     comps: list[dict[str, Any]],
     subject_sqft: int,

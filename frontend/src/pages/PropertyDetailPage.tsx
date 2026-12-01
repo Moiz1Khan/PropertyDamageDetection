@@ -303,7 +303,13 @@ export function PropertyDetailPage() {
                 { label: 'Total Investment', value: formatCurrency(totalCost), bold: true },
                 { label: 'After Repair Value (ARV)', value: formatCurrency(property.arv) },
                 { label: 'Gross Margin', value: formatCurrency(margin), green: true },
-                { label: 'Monthly Rent (est.)', value: `${formatCurrency(property.monthlyRent)}/mo` },
+                {
+                  label:
+                    (property.rentComps?.length ?? 0) > 0
+                      ? `Monthly Rent (avg. of ${property.rentComps!.length} comp(s))`
+                      : 'Monthly Rent (est.)',
+                  value: `${formatCurrency(property.monthlyRent)}/mo`,
+                },
               ].map(({ label, value, bold, green }) => (
                 <div key={label} className="flex justify-between border-b border-black/[0.06] pb-2 last:border-0">
                   <span className="text-app-muted">{label}</span>
@@ -395,9 +401,15 @@ export function PropertyDetailPage() {
           <Card>
             <h2 className="font-medium text-black">Rental Comparables</h2>
             <p className="mt-1 text-sm text-app-muted">
-              {(property.rentComps?.length ?? 0) > 0
-                ? 'Long-term rental listings from RentCast near this property (±100 sqft when available)'
-                : 'No rental comps for this address yet. Re-run analysis with RentCast configured, or data was unavailable.'}
+              {(property.rentComps?.length ?? 0) > 0 ? (
+                <>
+                  Long-term rental listings from RentCast near this property (±100 sqft when available). Deal rent{' '}
+                  <span className="font-medium text-black">{formatCurrency(property.monthlyRent)}/mo</span> is the simple
+                  average of the comps below.
+                </>
+              ) : (
+                'No rental comps for this address yet. Re-run analysis with RentCast configured, or data was unavailable.'
+              )}
             </p>
             {(property.rentComps?.length ?? 0) > 0 && (
               <div className="table-scroll">
@@ -432,6 +444,24 @@ export function PropertyDetailPage() {
                       </tr>
                     ))}
                   </tbody>
+                  <tfoot>
+                    <tr className="border-t border-black/[0.08] font-semibold text-black">
+                      <td className="pt-3" colSpan={1}>
+                        Average (used in deal)
+                      </td>
+                      <td className="pt-3">
+                        {formatCurrency(
+                          Math.round(
+                            (property.rentComps!.reduce((s, c) => s + c.rentPrice, 0) /
+                              property.rentComps!.length /
+                              25) *
+                              25,
+                          ),
+                        )}
+                      </td>
+                      <td className="pt-3" colSpan={6} />
+                    </tr>
+                  </tfoot>
                 </table>
               </div>
             )}

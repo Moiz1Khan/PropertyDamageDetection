@@ -229,16 +229,26 @@ def run_full_analysis(
         log.append("[warning] RentCast rent lookup failed for this address")
     elif rent_comps:
         log.append(f"[done] {len(rent_comps)} rental comp(s) from RentCast")
-    rent, rent_source = _rent(
-        list_price,
-        sqft,
-        beds,
-        baths,
-        city,
-        rc_rent,
-        warnings,
-        rentcast_configured=rc_configured,
-    )
+    rent_comp_avg = rentcast.average_rent_comps(rent_comps)
+    if rent_comp_avg is not None:
+        rent = rent_comp_avg
+        rent_source = f"average of {len(rent_comps)} rental comp(s)"
+        if rc_rent is not None and abs(rc_rent - rent) > 50:
+            log.append(
+                f"[info] RentCast headline rent {_money(rc_rent)}/mo; "
+                f"deal rent {_money(rent)}/mo = average of comps"
+            )
+    else:
+        rent, rent_source = _rent(
+            list_price,
+            sqft,
+            beds,
+            baths,
+            city,
+            rc_rent,
+            warnings,
+            rentcast_configured=rc_configured,
+        )
     log.append(f"[done] Rent {_money(rent)}/mo from {rent_source}")
 
     neighborhood, nb_sources = _neighborhood(city, zip_code)
@@ -314,6 +324,8 @@ def run_full_analysis(
             "repairsValue": rehab_est["repairs"],
             "rentcastAvm": avm,
             "rentcastRent": rc_rent,
+            "rentCompAverage": rent_comp_avg,
+            "rentCompCount": len(rent_comps) if rent_comp_avg is not None else None,
             "rentSource": rent_source,
             "neighborhoodSources": nb_sources,
             "rehabNote": rehab_est["note"],
