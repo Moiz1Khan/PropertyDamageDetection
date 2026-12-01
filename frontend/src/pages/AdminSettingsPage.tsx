@@ -214,7 +214,7 @@ export function AdminSettingsPage() {
 
       {Object.entries(data.groups).map(([group, keys]) => (
         <Card key={group}>
-          <motionHeader group={group} />
+          <SettingsGroupHeader group={group} />
           <div className="mt-6 space-y-4">
             {keys.map((key) => renderField(key, data.values[key]))}
           </div>
@@ -246,7 +246,7 @@ export function AdminSettingsPage() {
   )
 }
 
-function motionHeader({ group }: { group: string }) {
+function SettingsGroupHeader({ group }: { group: string }) {
   const icon =
     group === 'deal' ? Settings : group === 'ai' ? Cpu : group === 'market' ? Globe : group === 'app' ? Shield : Database
   const Icon = icon
