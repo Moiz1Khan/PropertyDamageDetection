@@ -12,6 +12,7 @@ import { RankingsPage } from './pages/RankingsPage'
 import { ReportsPage } from './pages/ReportsPage'
 import { AdminUsersPage } from './pages/AdminUsersPage'
 import { AdminSettingsPage } from './pages/AdminSettingsPage'
+import { AdminModelTrainingPage } from './pages/AdminModelTrainingPage'
 import { ProtectedRoute, GuestRoute } from './components/auth/ProtectedRoute'
 
 export default function App() {
@@ -61,6 +62,7 @@ export default function App() {
         }
       >
         <Route path="users" element={<AdminUsersPage />} />
+        <Route path="model-training" element={<AdminModelTrainingPage />} />
         <Route path="settings" element={<AdminSettingsPage />} />
       </Route>
     </Routes>

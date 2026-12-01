@@ -70,6 +70,42 @@ class Property(Base):
     owner: Mapped["User"] = relationship(back_populates="properties")
 
 
+class TrainingSample(Base):
+    """One bounding box label for YOLO self-train export."""
+
+    __tablename__ = "training_samples"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    property_id: Mapped[str] = mapped_column(String(36), ForeignKey("properties.id"), index=True)
+    image_hash: Mapped[str] = mapped_column(String(64), index=True)
+    image_path: Mapped[str] = mapped_column(String(512))
+    category: Mapped[str] = mapped_column(String(64))
+    box: Mapped[list] = mapped_column(JSON)
+    box_key: Mapped[str] = mapped_column(String(64), default="")
+    severity: Mapped[str] = mapped_column(String(16), default="medium")
+    source: Mapped[str] = mapped_column(String(32), default="yolo")
+    status: Mapped[str] = mapped_column(String(32), default="pending", index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class TrainingRun(Base):
+    __tablename__ = "training_runs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    status: Mapped[str] = mapped_column(String(32), default="queued")
+    phase: Mapped[str] = mapped_column(String(32), default="queued")
+    progress_pct: Mapped[int] = mapped_column(Integer, default=0)
+    message: Mapped[str] = mapped_column(Text, default="")
+    epochs_current: Mapped[int] = mapped_column(Integer, default=0)
+    epochs_total: Mapped[int] = mapped_column(Integer, default=10)
+    s3_dataset_key: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    s3_model_key: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    metrics: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
 class ImageAnalysisCache(Base):
     """Gemini result per image content hash, so re-running analysis does not spend API quota."""
 

@@ -41,5 +41,16 @@ class Settings(BaseSettings):
     cosmetic_base_per_sqft: float = 5.0
     cosmetic_annual_increase_pct: float = 0.04
 
+    # Self-train pipeline (S3 + optional Modal GPU)
+    aws_access_key_id: str = ""
+    aws_secret_access_key: str = ""
+    aws_region: str = "us-east-1"
+    train_s3_bucket: str = ""
+    train_s3_prefix: str = "offmarketstream"
+    training_min_samples: int = 5
+    training_max_runs: int = 4
+    modal_token_id: str = ""
+    modal_token_secret: str = ""
+
 
 settings = Settings()

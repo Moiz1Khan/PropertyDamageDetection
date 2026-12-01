@@ -51,6 +51,13 @@ def model_available() -> bool:
     return _get_model() is not None
 
 
+def reload_model() -> None:
+    global _model, _load_failed
+    _model = None
+    _load_failed = False
+    _get_model()
+
+
 def detect_boxes(path: Path) -> list[dict]:
     """Return detections for one image: category, confidence and a box in 0-1 coordinates [x1, y1, x2, y2]."""
     model = _get_model()

@@ -8,12 +8,14 @@ import {
   FileText,
   Settings,
   Users,
+  Brain,
   Plus,
   LogOut,
   Menu,
   X,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { api } from '../../lib/api'
 import { useAuth, roleLabel } from '../../context/AuthContext'
 import { Badge } from '../ui/Badge'
 import { PageTransition } from '../motion/FadeIn'
@@ -28,6 +30,7 @@ const mainNav = [
 
 const adminNav = [
   { to: '/admin/users', label: 'Users', icon: Users },
+  { to: '/admin/model-training', label: 'Model training', icon: Brain },
   { to: '/admin/settings', label: 'Settings', icon: Settings },
 ]
 
@@ -35,6 +38,19 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const isAdmin = user?.role === 'admin'
+  const [trainBanner, setTrainBanner] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!isAdmin || user?.email !== 'admin@offmarketstream.com') return
+    api
+      .trainingStatus()
+      .then((s) => {
+        if (s.canStart && s.readyCount >= s.minSamples) {
+          setTrainBanner(`${s.readyCount} labels ready — you can start model training.`)
+        }
+      })
+      .catch(() => {})
+  }, [isAdmin, user?.email])
 
   const handleLogout = () => {
     logout()
@@ -200,6 +216,14 @@ export function DashboardLayout() {
         </header>
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8">
+          {trainBanner && (
+            <Link
+              to="/admin/model-training"
+              className="mb-4 block rounded-2xl border border-black/10 bg-black px-4 py-3 text-sm font-medium text-white hover:bg-neutral-800"
+            >
+              {trainBanner}
+            </Link>
+          )}
           <PageTransition>
             <Outlet />
           </PageTransition>

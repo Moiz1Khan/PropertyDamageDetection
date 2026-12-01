@@ -7,7 +7,7 @@ from sqlalchemy import inspect, text
 
 from .config import UPLOAD_ROOT, settings
 from .database import Base, SessionLocal, engine
-from .routers import admin, auth, properties, uploads
+from .routers import admin, auth, properties, training_admin, uploads
 from .seed import seed_if_empty
 from .services import damage_inference, gemini_vision, rentcast
 
@@ -60,6 +60,7 @@ app.include_router(auth.router, prefix="/api")
 app.include_router(properties.router, prefix="/api")
 app.include_router(uploads.router, prefix="/api")
 app.include_router(admin.router, prefix="/api")
+app.include_router(training_admin.router, prefix="/api")
 app.mount("/api/uploads", StaticFiles(directory=str(UPLOAD_ROOT)), name="uploads")
 
 

@@ -76,6 +76,41 @@ export type ApiUser = {
   status?: string
 }
 
+export type TrainingStatus = {
+  readyCount: number
+  minSamples: number
+  pendingCount: number
+  runsCompleted: number
+  maxRuns: number
+  canStart: boolean
+  s3Configured: boolean
+  modalConfigured: boolean
+  activeRunId: string | null
+  message: string
+}
+
+export type TrainingRun = {
+  id: string
+  status: string
+  phase: string
+  progressPct: number
+  message: string
+  epochsCurrent: number
+  epochsTotal: number
+  s3DatasetKey?: string | null
+  s3ModelKey?: string | null
+  metrics?: Record<string, unknown>
+}
+
+export type TrainingPendingSample = {
+  id: string
+  propertyId: string
+  category: string
+  status: string
+  source: string
+  imagePath: string
+}
+
 export type ApiProperty = {
   id: string
   address: string
@@ -224,6 +259,13 @@ export const api = {
     ),
   rankings: () => request<ApiProperty[]>('/rankings').then((ps) => ps.map(normalizeProperty)),
   adminUsers: () => request<ApiUser[]>('/admin/users'),
+  trainingStatus: () => request<TrainingStatus>('/admin/training/status'),
+  trainingBackfill: () => request<{ ingested: number }>('/admin/training/backfill', { method: 'POST' }),
+  trainingStart: () => request<TrainingRun>('/admin/training/start', { method: 'POST' }),
+  trainingRun: (id: string) => request<TrainingRun>(`/admin/training/runs/${id}`),
+  trainingApproveSample: (id: string) =>
+    request<TrainingPendingSample>(`/admin/training/samples/${id}/approve`, { method: 'POST' }),
+  trainingPendingSamples: () => request<TrainingPendingSample[]>('/admin/training/samples/pending'),
   reportUrl: (id: string) => `${API_BASE}/properties/${id}/report.pdf`,
   downloadReport: async (id: string) => {
     const blob = await request<Blob>(`/properties/${id}/report.pdf`)

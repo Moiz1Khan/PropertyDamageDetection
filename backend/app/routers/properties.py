@@ -10,6 +10,7 @@ from ..database import get_db
 from ..models import Property, User
 from ..schemas import AnalysisResult, DashboardStats, PhotoRoomsIn, PropertyCreate, PropertyOut, property_to_out
 from ..services.analysis import pick_image, run_full_analysis
+from ..services import training_ingest
 from ..services.image_cv import path_from_upload_url
 from .uploads import user_upload_prefix
 from ..services.pdf_report import build_property_pdf
@@ -113,12 +114,13 @@ def _analyze(prop: Property, db: Session) -> dict:
     )
 
 
-def _apply(prop: Property, result: dict) -> None:
+def _apply(prop: Property, result: dict, db: Session) -> None:
     for field in RESULT_FIELDS:
         setattr(prop, field, result[field])
     prop.status = "complete"
     if not prop.image_url:
         prop.image_url = (prop.gallery_images or [None])[0] or result["image_url"]
+    training_ingest.ingest_from_photos(db, property_id=prop.id, photos=result.get("photo_analyses") or [])
 
 
 def _get_owned(property_id: str, user: User, db: Session) -> Property:
@@ -167,7 +169,7 @@ def create_property(
     stages = ["Property saved as draft"]
     if body.run_analysis:
         result = _analyze(prop, db)
-        _apply(prop, result)
+        _apply(prop, result, db)
         stages = result["stages"]
     elif not prop.image_url:
         prop.image_url = pick_image(prop.address)
@@ -185,7 +187,7 @@ def reanalyze(
 ):
     prop = _get_owned(property_id, user, db)
     result = _analyze(prop, db)
-    _apply(prop, result)
+    _apply(prop, result, db)
     db.commit()
     db.refresh(prop)
     return AnalysisResult(property=property_to_out(prop), stages=result["stages"])
@@ -202,7 +204,7 @@ def set_photo_rooms(
     prop = _get_owned(property_id, user, db)
     prop.image_rooms = _clean_rooms(body.image_rooms, len(prop.gallery_images or []))
     result = _analyze(prop, db)
-    _apply(prop, result)
+    _apply(prop, result, db)
     db.commit()
     db.refresh(prop)
     return AnalysisResult(property=property_to_out(prop), stages=result["stages"])
