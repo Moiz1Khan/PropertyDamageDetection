@@ -183,6 +183,21 @@ def start_training(
     return _run_out(run)
 
 
+@router.get("/runs", response_model=list[TrainingRunOut])
+def list_runs(
+    user: Annotated[User, Depends(require_admin)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    _require_training_admin(user)
+    rows = (
+        db.query(TrainingRun)
+        .order_by(TrainingRun.created_at.asc())
+        .limit(50)
+        .all()
+    )
+    return [_run_out(r) for r in rows]
+
+
 @router.get("/runs/{run_id}", response_model=TrainingRunOut)
 def get_run(
     run_id: str,
