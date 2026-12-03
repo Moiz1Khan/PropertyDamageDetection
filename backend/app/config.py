@@ -48,7 +48,8 @@ class Settings(BaseSettings):
     train_s3_bucket: str = ""
     train_s3_prefix: str = "offmarketstream"
     training_min_samples: int = 5
-    training_max_runs: int = 4
+    # 0 = unlimited self-learning runs; set TRAINING_MAX_RUNS>0 to cap again
+    training_max_runs: int = 0
     modal_token_id: str = ""
     modal_token_secret: str = ""
 

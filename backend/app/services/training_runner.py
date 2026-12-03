@@ -163,8 +163,9 @@ def run_training_job(run_id: str) -> None:
 
 def start_run(db: Session) -> TrainingRun:
     completed = db.query(TrainingRun).filter(TrainingRun.status == "completed").count()
-    if completed >= settings.training_max_runs:
-        raise ValueError(f"Training limit reached ({settings.training_max_runs} runs).")
+    cap = settings.training_max_runs
+    if cap > 0 and completed >= cap:
+        raise ValueError(f"Training limit reached ({cap} runs).")
 
     active = (
         db.query(TrainingRun)

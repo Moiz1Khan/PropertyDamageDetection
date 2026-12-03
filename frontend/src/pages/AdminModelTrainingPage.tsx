@@ -109,7 +109,9 @@ export function AdminModelTrainingPage() {
                 {status.readyCount} image labels ready (min {status.minSamples})
               </p>
               <p className="mt-1 text-sm text-app-muted">
-                {status.pendingCount} pending review · {status.runsCompleted}/{status.maxRuns} training runs
+                {status.pendingCount} pending review · {status.runsCompleted}
+                {status.maxRuns > 0 ? `/${status.maxRuns}` : ''} training runs
+                {status.maxRuns === 0 ? ' (no limit)' : ''}
               </p>
               <p className="mt-2 text-xs text-app-muted">
                 S3 (optional): {status.s3Configured ? 'connected' : 'skipped'} · Modal GPU:{' '}

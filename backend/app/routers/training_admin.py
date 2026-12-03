@@ -87,10 +87,12 @@ def training_status(
         for row in stuck:
             row.status = "failed" if row.phase == "failed" else "completed"
             db.commit()
-    can = ready >= settings.training_min_samples and runs_done < settings.training_max_runs and active is None
+    cap = settings.training_max_runs
+    capped = cap > 0
+    can = ready >= settings.training_min_samples and (not capped or runs_done < cap) and active is None
     msg = ""
-    if runs_done >= settings.training_max_runs:
-        msg = f"Demo limit reached ({settings.training_max_runs} training runs)."
+    if capped and runs_done >= cap:
+        msg = f"Training limit reached ({cap} runs)."
     elif ready < settings.training_min_samples:
         msg = f"Need {settings.training_min_samples - ready} more approved labels."
     elif active:
