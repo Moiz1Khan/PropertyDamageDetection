@@ -290,7 +290,11 @@ export function LandingPage() {
           <p className="mx-auto mt-4 max-w-lg text-app-muted">
             Free demo — log in with pre-configured accounts to explore every page.
           </p>
-          <p className="mt-2 text-xs text-app-muted">demo@offmarketstream.com / demo123</p>
+          <div className="mt-2 space-y-1 text-xs text-app-muted">
+            <p>Investor: demo@offmarketstream.com / Demo@123!</p>
+            <p>Agent: agent@offmarketstream.com / Agent@123!</p>
+            <p>Admin: admin@offmarketstream.com / Admin@123!</p>
+          </div>
           <div className="mt-8 flex w-full flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
             <Button variant="primary" size="lg" to="/login" className="w-full sm:w-auto">
               Get started

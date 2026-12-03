@@ -5,6 +5,7 @@ import { StatusBadge } from '../components/ui/Badge'
 import { Input, Select } from '../components/ui/Input'
 import { Search, UserPlus, Shield, Trash2, KeyRound, Link2 } from 'lucide-react'
 import { api, type ApiUser } from '../lib/api'
+import { PASSWORD_HINT, isPasswordStrong } from '../lib/passwordPolicy'
 
 const ROLES = [
   { value: 'investor', label: 'Investor' },
@@ -173,6 +174,7 @@ export function AdminUsersPage() {
               value={addForm.password}
               onChange={(e) => setAddForm((f) => ({ ...f, password: e.target.value }))}
             />
+            <p className="text-xs text-app-muted">{PASSWORD_HINT}</p>
             <Select
               label="Role"
               value={addForm.role}
@@ -190,7 +192,11 @@ export function AdminUsersPage() {
             />
           </div>
           <div className="mt-4 flex gap-2">
-            <Button variant="primary" onClick={addUser} disabled={!addForm.name || !addForm.email || addForm.password.length < 6}>
+            <Button
+              variant="primary"
+              onClick={addUser}
+              disabled={!addForm.name || !addForm.email || !isPasswordStrong(addForm.password)}
+            >
               Create user
             </Button>
             <Button variant="ghost" onClick={() => setShowAdd(false)}>

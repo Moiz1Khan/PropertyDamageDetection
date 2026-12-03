@@ -11,21 +11,21 @@ DEMO_USERS = [
         "id": "u1",
         "name": "Alex Morgan",
         "email": "demo@offmarketstream.com",
-        "password": "demo123",
+        "password": "Demo@123!",
         "role": "investor",
     },
     {
         "id": "u2",
         "name": "Sarah Chen",
         "email": "agent@offmarketstream.com",
-        "password": "agent123",
+        "password": "Agent@123!",
         "role": "agent",
     },
     {
         "id": "u4",
         "name": "Admin User",
         "email": "admin@offmarketstream.com",
-        "password": "admin123",
+        "password": "Admin@123!",
         "role": "admin",
     },
 ]
@@ -92,6 +92,17 @@ SEED_PROPERTIES = [
         "status": "complete",
     },
 ]
+
+
+def sync_demo_passwords(db: Session) -> None:
+    """Keep demo login cards in sync with DB (including existing production DBs)."""
+    for u in DEMO_USERS:
+        row = db.query(User).filter(User.email == u["email"].lower()).first()
+        if row:
+            row.hashed_password = hash_password(u["password"])
+            if row.id != u["id"]:
+                pass  # keep existing primary key
+    db.commit()
 
 
 def seed_if_empty(db: Session) -> None:

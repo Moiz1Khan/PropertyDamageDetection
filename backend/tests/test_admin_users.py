@@ -10,7 +10,7 @@ pytestmark = pytest.mark.skipif(sys.version_info < (3, 10), reason="needs Python
 def _admin_headers(client):
     login = client.post(
         "/api/auth/login",
-        json={"email": "testadmin@offmarketstream.com", "password": "admin123"},
+        json={"email": "testadmin@offmarketstream.com", "password": "Admin@123!"},
     )
     token = login.json()["access_token"]
     return {"Authorization": f"Bearer {token}"}
@@ -24,7 +24,7 @@ def test_admin_create_list_filter_delete(client):
         json={
             "name": "Test Investor",
             "email": "newinv@test.com",
-            "password": "secret12",
+            "password": "Secret12!",
             "role": "investor",
             "status": "Active",
         },
@@ -39,7 +39,7 @@ def test_admin_create_list_filter_delete(client):
     dup = client.post(
         "/api/admin/users",
         headers=h,
-        json={"name": "X", "email": "newinv@test.com", "password": "secret12", "role": "investor"},
+        json={"name": "X", "email": "newinv@test.com", "password": "Secret12!", "role": "investor"},
     )
     assert dup.status_code == 400
 

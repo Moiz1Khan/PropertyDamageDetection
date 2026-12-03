@@ -5,6 +5,7 @@ import { Button } from '../components/ui/Button'
 import { Input, Select } from '../components/ui/Input'
 import { useAuth } from '../context/AuthContext'
 import { AlertCircle } from 'lucide-react'
+import { PASSWORD_HINT, isPasswordStrong } from '../lib/passwordPolicy'
 
 export function RegisterPage() {
   const navigate = useNavigate()
@@ -92,9 +93,16 @@ export function RegisterPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              minLength={6}
+              minLength={8}
             />
-            <Button variant="primary" size="lg" type="submit" className="w-full" disabled={loading}>
+            <p className="-mt-3 text-xs text-app-muted">{PASSWORD_HINT}</p>
+            <Button
+              variant="primary"
+              size="lg"
+              type="submit"
+              className="w-full"
+              disabled={loading || !isPasswordStrong(password)}
+            >
               {loading ? 'Creating…' : 'Create account & continue'}
             </Button>
           </form>

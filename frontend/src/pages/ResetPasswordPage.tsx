@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
 import { api } from '../lib/api'
+import { PASSWORD_HINT, isPasswordStrong } from '../lib/passwordPolicy'
 
 export function ResetPasswordPage() {
   const [params] = useSearchParams()
@@ -57,18 +58,24 @@ export function ResetPasswordPage() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
-            minLength={6}
+            minLength={8}
           />
+          <p className="-mt-2 text-xs text-app-muted">{PASSWORD_HINT}</p>
           <Input
             label="Confirm password"
             type="password"
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
             required
-            minLength={6}
+            minLength={8}
           />
           {error && <p className="text-sm text-red-600">{error}</p>}
-          <Button type="submit" variant="primary" className="w-full" disabled={loading}>
+          <Button
+            type="submit"
+            variant="primary"
+            className="w-full"
+            disabled={loading || !isPasswordStrong(password) || password !== confirm}
+          >
             {loading ? 'Saving…' : 'Update password'}
           </Button>
         </form>

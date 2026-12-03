@@ -12,7 +12,7 @@ export function LoginPage() {
   const location = useLocation()
   const { login } = useAuth()
   const [email, setEmail] = useState('demo@offmarketstream.com')
-  const [password, setPassword] = useState('demo123')
+  const [password, setPassword] = useState('Demo@123!')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [copied, setCopied] = useState<string | null>(null)

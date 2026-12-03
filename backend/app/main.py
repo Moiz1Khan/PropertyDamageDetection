@@ -8,7 +8,7 @@ from sqlalchemy import inspect, text
 from .config import UPLOAD_ROOT, settings
 from .database import Base, SessionLocal, engine
 from .routers import admin, admin_settings, auth, properties, training_admin, uploads
-from .seed import seed_if_empty
+from .seed import seed_if_empty, sync_demo_passwords
 from .services import damage_inference, gemini_vision, rentcast
 from .services import runtime_settings
 
@@ -43,6 +43,7 @@ async def lifespan(_: FastAPI):
     db = SessionLocal()
     try:
         seed_if_empty(db)
+        sync_demo_passwords(db)
         runtime_settings.ensure_seeded(db)
         runtime_settings.load(db)
     finally:

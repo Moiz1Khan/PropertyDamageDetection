@@ -22,8 +22,18 @@ router = APIRouter(prefix="/admin", tags=["admin"])
 
 
 def _random_password(length: int = 12) -> str:
-    alphabet = string.ascii_letters + string.digits
-    return "".join(secrets.choice(alphabet) for _ in range(length))
+    special = "!@#$%&*"
+    pool = string.ascii_letters + string.digits + special
+    chars = [
+        secrets.choice(string.ascii_uppercase),
+        secrets.choice(string.ascii_lowercase),
+        secrets.choice(string.digits),
+        secrets.choice(special),
+    ]
+    while len(chars) < max(8, length):
+        chars.append(secrets.choice(pool))
+    secrets.SystemRandom().shuffle(chars)
+    return "".join(chars)
 
 
 def _admin_count(db: Session) -> int:

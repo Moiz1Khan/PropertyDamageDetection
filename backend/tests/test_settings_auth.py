@@ -23,7 +23,7 @@ def test_inactive_user_blocked(client):
 def test_admin_settings_flow(client):
     login = client.post(
         "/api/auth/login",
-        json={"email": "testadmin@offmarketstream.com", "password": "admin123"},
+        json={"email": "testadmin@offmarketstream.com", "password": "Admin@123!"},
     )
     assert login.status_code == 200
     token = login.json()["access_token"]
@@ -58,7 +58,7 @@ def test_admin_settings_flow(client):
 def test_registration_closed(client):
     login = client.post(
         "/api/auth/login",
-        json={"email": "testadmin@offmarketstream.com", "password": "admin123"},
+        json={"email": "testadmin@offmarketstream.com", "password": "Admin@123!"},
     )
     token = login.json()["access_token"]
     headers = {"Authorization": f"Bearer {token}"}

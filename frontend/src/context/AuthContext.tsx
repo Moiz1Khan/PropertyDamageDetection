@@ -12,17 +12,17 @@ import { api, getToken, setToken, type ApiUser } from '../lib/api'
 export const DEMO_ACCOUNTS = [
   {
     email: 'demo@offmarketstream.com',
-    password: 'demo123',
+    password: 'Demo@123!',
     user: { id: 'u1', name: 'Alex Morgan', email: 'demo@offmarketstream.com', role: 'investor' as UserRole },
   },
   {
     email: 'agent@offmarketstream.com',
-    password: 'agent123',
+    password: 'Agent@123!',
     user: { id: 'u2', name: 'Sarah Chen', email: 'agent@offmarketstream.com', role: 'agent' as UserRole },
   },
   {
     email: 'admin@offmarketstream.com',
-    password: 'admin123',
+    password: 'Admin@123!',
     user: { id: 'u4', name: 'Admin User', email: 'admin@offmarketstream.com', role: 'admin' as UserRole },
   },
 ]

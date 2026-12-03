@@ -37,9 +37,9 @@ App: http://127.0.0.1:5173
 
 | Role | Email | Password |
 |------|-------|----------|
-| Investor | demo@offmarketstream.com | demo123 |
-| Agent | agent@offmarketstream.com | agent123 |
-| Admin | admin@offmarketstream.com | admin123 |
+| Investor | demo@offmarketstream.com | Demo@123! |
+| Agent | agent@offmarketstream.com | Agent@123! |
+| Admin | admin@offmarketstream.com | Admin@123! |
 
 ## How the analysis works
 

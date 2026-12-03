@@ -26,7 +26,7 @@ def _db_setup():
             id=str(uuid.uuid4()),
             name="Test Admin",
             email="testadmin@offmarketstream.com",
-            hashed_password=hash_password("admin123"),
+            hashed_password=hash_password("Admin@123!"),
             role="admin",
             status="Active",
         )

@@ -4,6 +4,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
+from .password_policy import MIN_LENGTH, validate_password
+
 
 class TokenOut(BaseModel):
     access_token: str
@@ -30,8 +32,14 @@ class LoginIn(BaseModel):
 class RegisterIn(BaseModel):
     name: str
     email: EmailStr
-    password: str = Field(min_length=6)
+    password: str = Field(min_length=MIN_LENGTH)
     role: Literal["investor", "agent", "lender"] = "investor"
+
+    @field_validator("password")
+    @classmethod
+    def _check_password(cls, v: str) -> str:
+        validate_password(v)
+        return v
 
 
 class PasswordResetRequestIn(BaseModel):
@@ -40,15 +48,27 @@ class PasswordResetRequestIn(BaseModel):
 
 class PasswordResetConfirmIn(BaseModel):
     token: str = Field(min_length=10)
-    password: str = Field(min_length=6)
+    password: str = Field(min_length=MIN_LENGTH)
+
+    @field_validator("password")
+    @classmethod
+    def _check_password(cls, v: str) -> str:
+        validate_password(v)
+        return v
 
 
 class AdminCreateUserIn(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     email: EmailStr
-    password: str = Field(min_length=6)
+    password: str = Field(min_length=MIN_LENGTH)
     role: Literal["investor", "agent", "admin", "lender"] = "investor"
     status: Literal["Active", "Inactive"] = "Active"
+
+    @field_validator("password")
+    @classmethod
+    def _check_password(cls, v: str) -> str:
+        validate_password(v)
+        return v
 
 
 class AdminUpdateUserIn(BaseModel):
@@ -60,8 +80,15 @@ class AdminUpdateUserIn(BaseModel):
 class AdminResetPasswordIn(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
-    password: str | None = Field(default=None, min_length=6)
+    password: str | None = Field(default=None, min_length=MIN_LENGTH)
     issue_reset_link: bool = Field(default=False, alias="issueResetLink")
+
+    @field_validator("password")
+    @classmethod
+    def _check_password(cls, v: str | None) -> str | None:
+        if v is not None:
+            validate_password(v)
+        return v
 
 
 class DamageOut(BaseModel):

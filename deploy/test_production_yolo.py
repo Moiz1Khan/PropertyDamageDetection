@@ -16,7 +16,7 @@ if not imgs:
 img = imgs[0]
 
 with httpx.Client(base_url=BASE, timeout=120.0) as c:
-    r = c.post("/auth/login", json={"email": "demo@offmarketstream.com", "password": "demo123"})
+    r = c.post("/auth/login", json={"email": "demo@offmarketstream.com", "password": "Demo@123!"})
     r.raise_for_status()
     token = r.json()["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
