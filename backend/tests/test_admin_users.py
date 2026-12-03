@@ -54,7 +54,7 @@ def test_password_reset_flow(client):
         json={
             "name": "Reset Me",
             "email": "resetme@test.com",
-            "password": "oldpass12",
+            "password": "Oldpass12!",
             "role": "investor",
         },
     )
@@ -65,8 +65,8 @@ def test_password_reset_flow(client):
     token = path.split("token=", 1)[1]
     conf = client.post(
         "/api/auth/password-reset/confirm",
-        json={"token": token, "password": "newpass99"},
+        json={"token": token, "password": "Newpass99!"},
     )
     assert conf.status_code == 200
-    login = client.post("/api/auth/login", json={"email": "resetme@test.com", "password": "newpass99"})
+    login = client.post("/api/auth/login", json={"email": "resetme@test.com", "password": "Newpass99!"})
     assert login.status_code == 200

@@ -69,7 +69,7 @@ def test_registration_closed(client):
     )
     reg = client.post(
         "/api/auth/register",
-        json={"name": "X", "email": "newuser@test.com", "password": "password123"},
+        json={"name": "X", "email": "newuser@test.com", "password": "Secret12!"},
     )
     assert reg.status_code == 403
     client.patch(
