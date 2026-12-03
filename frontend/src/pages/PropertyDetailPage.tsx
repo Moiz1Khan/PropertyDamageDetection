@@ -202,10 +202,10 @@ export function PropertyDetailPage() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
           {
-            label: askingExceedsMao(property) ? 'List / Ask (MAO cap)' : 'List / Ask',
-            value: formatCurrency(listShown),
+            label: 'List / Ask',
+            value: formatCurrency(property.listPrice),
             sub: askingExceedsMao(property)
-              ? `Seller asking ${formatCurrency(property.listPrice)} — showing your max offer`
+              ? `Above max offer ${formatCurrency(property.maxOffer)} — profit/ROI at ask`
               : undefined,
           },
           { label: 'Max Offer', value: formatCurrency(property.maxOffer), highlight: true },
@@ -295,10 +295,7 @@ export function PropertyDetailPage() {
             <h2 className="font-medium text-black">Financial Breakdown</h2>
             <div className="mt-4 space-y-3 text-sm">
               {[
-                {
-                  label: askingExceedsMao(property) ? 'Purchase price (MAO cap)' : 'Purchase / List Price',
-                  value: formatCurrency(listShown),
-                },
+                { label: 'List / Asking Price', value: formatCurrency(property.listPrice) },
                 { label: 'Estimated Rehab', value: formatCurrency(property.rehabCost) },
                 { label: 'Total Investment', value: formatCurrency(totalCost), bold: true },
                 { label: 'After Repair Value (ARV)', value: formatCurrency(property.arv) },

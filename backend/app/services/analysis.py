@@ -274,14 +274,14 @@ def run_full_analysis(
         arv_rule_pct=rs.get("mao_arv_rule_pct"),
         wholesale_fee=rs.get("wholesale_fee"),
     )
-    purchase_price = deal_engine.effective_purchase_price(list_price, max_offer)
+    purchase_price = list_price
     if list_price > max_offer and max_offer > 0:
         warnings.append(
-            f"Asking price {_money(list_price)} is above MAO {_money(max_offer)}; "
-            "deal metrics use your max offer as the purchase price."
+            f"Asking price {_money(list_price)} is above max offer {_money(max_offer)}; "
+            "profit and ROI assume you pay the asking price."
         )
         log.append(
-            f"[info] Ask {_money(list_price)} > MAO {_money(max_offer)} — using {_money(purchase_price)} for deal math"
+            f"[warn] Ask {_money(list_price)} > MAO {_money(max_offer)} — metrics at ask, not at MAO"
         )
     closing_pct = float(rs.get("closing_cost_pct"))
     selling_pct = float(rs.get("selling_cost_pct"))

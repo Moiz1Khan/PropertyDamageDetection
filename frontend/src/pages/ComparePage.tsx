@@ -35,7 +35,7 @@ export function ComparePage() {
     | { label: string; format: (n: number) => string; getValue: (p: ApiProperty) => number; key?: undefined }
     | { label: string; key: RowKey; format: (n: number) => string; getValue?: undefined }
   )[] = [
-    { label: 'List / Ask (≤ MAO)', getValue: displayListPrice, format: formatCurrency },
+    { label: 'List / Ask', getValue: displayListPrice, format: formatCurrency },
     { label: 'Rehab Cost', key: 'rehabCost', format: formatCurrency },
     { label: 'ARV', key: 'arv' as const, format: formatCurrency },
     { label: 'Monthly Rent', key: 'monthlyRent' as const, format: formatCurrency },
