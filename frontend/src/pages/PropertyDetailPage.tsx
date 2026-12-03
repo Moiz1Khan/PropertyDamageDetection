@@ -238,7 +238,7 @@ export function PropertyDetailPage() {
             <Card>
               <h2 className="font-medium text-black">Photo Inspection</h2>
               <p className="mt-1 text-sm text-app-muted">
-                Each photo is inspected by our YOLOv8 damage detection pipeline. Numbered boxes match the findings. Change a
+                Each photo is inspected by our YOLO11 damage detection pipeline. Numbered boxes match the findings. Change a
                 photo&apos;s room if it&apos;s wrong — the estimate updates.
               </p>
               <div className="mt-4 space-y-4">

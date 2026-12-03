@@ -90,7 +90,7 @@ export function AdminModelTrainingPage() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-black">Model training</h1>
         <p className="mt-1 text-sm text-app-muted">
-          Self-learning damage model — feedback labels fine-tune YOLOv8n on Modal cloud GPU (no S3 required).
+          Self-learning damage model — feedback labels fine-tune YOLO11 on Modal cloud GPU (no S3 required).
         </p>
       </div>
 
@@ -187,7 +187,7 @@ export function AdminModelTrainingPage() {
                     Model & weights
                   </div>
                   <ul className="mt-2 space-y-1.5 text-xs text-app-muted">
-                    <li>Architecture: {metricStr(m, 'model', 'YOLOv8n')}</li>
+                    <li>Architecture: {metricStr(m, 'model', 'YOLO11')}</li>
                     <li>Parameters: {metricStr(m, 'parameterCount', '~3.16M')}</li>
                     <li>Weights updated: {metricStr(m, 'weightsTouched', '…')}</li>
                     <li>Trainer: {metricStr(m, 'trainer', 'modal')}</li>

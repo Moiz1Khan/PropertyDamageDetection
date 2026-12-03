@@ -183,7 +183,7 @@ def start_run(db: Session) -> TrainingRun:
         message="Queued…",
         epochs_total=TRAIN_EPOCHS,
         epochs_current=0,
-        metrics={"pipeline": "yolov8n-feedback", "epochsPlanned": TRAIN_EPOCHS},
+        metrics={"pipeline": "yolo11-feedback", "epochsPlanned": TRAIN_EPOCHS},
     )
     db.add(run)
     db.commit()

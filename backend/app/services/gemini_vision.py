@@ -36,7 +36,8 @@ ROOMS = [
     "attic", "garage", "laundry", "utility", "exterior", "roof", "yard", "unknown",
 ]
 CATEGORIES = [
-    "crack", "structural", "water_damage", "mold", "peeling_paint", "wall_damage", "ceiling_damage",
+    "crack", "structural", "water_damage", "mold", "peeling_paint", "building_damage", "wall_damage",
+    "ceiling_damage",
     "roof_damage", "window_damage", "door_damage", "flooring_damage", "plumbing", "electrical",
     "fire_damage", "other",
 ]

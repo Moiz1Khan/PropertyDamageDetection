@@ -62,7 +62,7 @@ def build_property_pdf(property_data: dict) -> bytes:
     )
     story.append(t)
 
-    story.append(Paragraph("Damage Detection (YOLOv8)", h2))
+    story.append(Paragraph("Damage Detection (YOLO11)", h2))
     damage_rows = [["Type", "Room", "Severity", "Confidence"]]
     for d in property_data.get("damages") or []:
         conf = f"{d['score'] * 100:.0f}%" if d.get("score") is not None else "—"

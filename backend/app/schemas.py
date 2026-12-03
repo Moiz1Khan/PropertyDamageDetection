@@ -187,7 +187,7 @@ class AnalysisResult(BaseModel):
 
 
 _LEGACY_LOG = [
-    (re.compile(r" using .*?Gemini vision \(\d+ photo\(s\)\)"), " using YOLOv8 damage model"),
+    (re.compile(r" using .*?Gemini vision \(\d+ photo\(s\)\)"), " using YOLO11 damage model"),
     (re.compile(r'AI rejected a YOLO "([^"]+)" box'), r'filtered out a false "\1" detection'),
     (re.compile(r"AI vision[^\n]*"), "Detailed scan unavailable for this photo — base detection only"),
 ]

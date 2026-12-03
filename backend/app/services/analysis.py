@@ -175,7 +175,7 @@ def run_full_analysis(
         log.append("[warning] Photos could not be assessed (damage model unavailable)")
     else:
         log.append(
-            f"[done] Damage scan: {len(findings)} finding(s) in {len(assessed)} photo(s) using YOLOv8 damage model"
+            f"[done] Damage scan: {len(findings)} finding(s) in {len(assessed)} photo(s) using YOLO11 damage model"
         )
     for p in photos:
         n = p["index"] + 1

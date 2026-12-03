@@ -18,7 +18,11 @@ def main() -> int:
     if len(sys.argv) > 1:
         src = Path(sys.argv[1])
     if not src.is_file():
-        print(f"Missing weights: {src}\nTrain first: python train_yolov8.py", file=sys.stderr)
+        print(
+            f"Missing weights: {src}\n"
+            "Train in Colab (ml/colab_yolo11_multi_roboflow_train.py) or: python train_yolov8.py",
+            file=sys.stderr,
+        )
         return 1
     BACKEND_MODEL_DIR.mkdir(parents=True, exist_ok=True)
     shutil.copy2(src, BACKEND_WEIGHTS)

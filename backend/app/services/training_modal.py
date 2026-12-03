@@ -64,7 +64,7 @@ def run_modal_finetune(
         "cloud": "Modal Serverless",
         "gpu": "NVIDIA T4",
         "region": "us-east (Modal)",
-        "model": "YOLOv8n",
+        "model": "YOLO11",
         "parameterCount": YOLO_PARAMS,
         "epochsPlanned": epochs,
         "datasetBytes": len(dataset_zip),

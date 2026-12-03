@@ -19,6 +19,7 @@ UNIT_COSTS: dict[str, tuple[float, float]] = {
     "water_damage": (500, 12),
     "mold": (600, 25),
     "peeling_paint": (150, 4),
+    "building_damage": (400, 10),
     "wall_damage": (250, 8),
     "ceiling_damage": (400, 10),
     "roof_damage": (1500, 10),

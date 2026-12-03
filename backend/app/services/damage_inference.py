@@ -1,4 +1,4 @@
-"""YOLOv8n damage detector (trained in ml/). Weights: backend/models/damage_yolov8n/best.pt."""
+"""YOLO11 damage detector (Colab multi-Roboflow train). Weights: backend/models/damage_yolov8n/best.pt."""
 
 from __future__ import annotations
 
@@ -7,19 +7,24 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-# YOLO class name -> damage category used across the app
+# YOLO class name -> damage category used across the app (YOLO11 + legacy Roboflow names)
 YOLO_TO_CATEGORY: dict[str, str] = {
     "crack": "crack",
+    "structural": "structural",
+    "water_damage": "water_damage",
+    "mold": "mold",
+    "peeling_paint": "peeling_paint",
+    "building_damage": "building_damage",
     "stairstep_crack": "structural",
     "stain": "water_damage",
     "damp": "water_damage",
     "dampness": "water_damage",
     "water_seepage": "water_damage",
-    "mold": "mold",
-    "peeling_paint": "peeling_paint",
-    # numeric aliases some Roboflow exports use
     "0": "crack",
     "1": "water_damage",
+    "2": "mold",
+    "3": "water_damage",
+    "4": "structural",
 }
 
 MODEL_PATH = Path(__file__).resolve().parent.parent.parent / "models" / "damage_yolov8n" / "best.pt"
