@@ -66,21 +66,26 @@ export function PhotoInspection({
   roomValue,
   onRoomChange,
   disabled,
+  detailsOnly = true,
 }: {
   photo: ApiPhotoAnalysis
   roomValue: string
   onRoomChange: (room: string) => void
   disabled?: boolean
+  /** When false, show thumbnail + status only (no damage boxes or finding rows). */
+  detailsOnly?: boolean
 }) {
-  const findings = photo.findings ?? []
+  const findings = detailsOnly ? (photo.findings ?? []) : []
+  const showDamageDetail = detailsOnly && photo.status === 'assessed'
   return (
     <div className="grid gap-4 rounded-2xl border border-black/[0.06] p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:p-4">
       <div className="relative self-start overflow-hidden rounded-xl bg-black/[0.03]">
         <img src={photo.url} alt={`Photo ${photo.index + 1}`} className="block h-auto w-full" />
-        {findings.map((d, i) => {
-          const box = d.box ?? d.yoloBox
-          return box ? <BoxOverlay key={i} box={box} n={i + 1} color={severityColor[d.severity]} /> : null
-        })}
+        {showDamageDetail &&
+          findings.map((d, i) => {
+            const box = d.box ?? d.yoloBox
+            return box ? <BoxOverlay key={i} box={box} n={i + 1} color={severityColor[d.severity]} /> : null
+          })}
       </div>
 
       <div className="min-w-0 space-y-3">
@@ -96,6 +101,7 @@ export function PhotoInspection({
           )}
         </div>
 
+        {showDamageDetail && (
         <label className="block">
           <span className="text-xs text-app-muted">{roomHint(photo)}</span>
           <select
@@ -114,22 +120,35 @@ export function PhotoInspection({
             ))}
           </select>
         </label>
+        )}
 
-        {photo.summary && <p className="text-sm text-app-subtle">{photo.summary}</p>}
+        {!showDamageDetail && (
+          <p className="text-sm text-app-muted">
+            {photo.status === 'not_property'
+              ? 'This image was not accepted as a property photo. Damage and rehab are not computed from it.'
+              : photo.status === 'missing'
+                ? 'The image file could not be loaded.'
+                : 'This photo was not assessed for damage. Upload a clear interior or exterior property photo to unlock deal metrics.'}
+          </p>
+        )}
 
+        {showDamageDetail && photo.summary && <p className="text-sm text-app-subtle">{photo.summary}</p>}
+
+        {showDamageDetail && (
         <div className="space-y-2">
           {findings.map((d, i) => (
             <FindingRow key={i} d={d} n={i + 1} />
           ))}
         </div>
+        )}
 
-        {photo.rejectedDetections?.length > 0 && (
+        {showDamageDetail && photo.rejectedDetections?.length > 0 && (
           <p className="text-xs text-app-muted">
             Filtered out {photo.rejectedDetections.length} false detection(s):{' '}
             {photo.rejectedDetections.map((r) => `"${r.yoloClass}" — ${r.reason}`).join('; ')}
           </p>
         )}
-        {photo.aiNote && !photo.aiUsed && <p className="text-xs text-amber-700">{photo.aiNote}</p>}
+        {showDamageDetail && photo.aiNote && !photo.aiUsed && <p className="text-xs text-amber-700">{photo.aiNote}</p>}
       </div>
     </div>
   )

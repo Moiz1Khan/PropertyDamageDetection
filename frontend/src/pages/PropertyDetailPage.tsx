@@ -135,6 +135,10 @@ export function PropertyDetailPage() {
   const dealReady = property.dealMetricsAvailable !== false
   const marketNotice = property.marketDataOnlyNotice ?? val.marketDataOnlyNotice ?? DEFAULT_MARKET_NOTICE
   const addressLine = `${property.address}, ${property.city}, ${property.state}`
+  const assessedPhotoIndexes = new Set(photos.filter((p) => p.status === 'assessed').map((p) => p.index))
+  const damagesForDisplay = dealReady
+    ? property.damages
+    : property.damages.filter((d) => d.imageIndex != null && assessedPhotoIndexes.has(d.imageIndex))
 
   return (
   <div className="space-y-8">
@@ -170,6 +174,7 @@ export function PropertyDetailPage() {
               <span className="flex items-center gap-1">
                 <MapPin className="h-3.5 w-3.5" />
                 {property.city}, {property.state}
+                {property.zip_code ? ` ${property.zip_code}` : ''}
               </span>
               <span>{property.type}</span>
               <span className="flex items-center gap-1">
@@ -250,7 +255,7 @@ export function PropertyDetailPage() {
         </div>
       )}
 
-      {dealReady && (
+      {dealReady ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[
             {
@@ -275,6 +280,33 @@ export function PropertyDetailPage() {
             </Card>
           ))}
         </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Card padding="sm">
+            <p className="text-xs text-app-muted">List / Asking price (your entry)</p>
+            <p className="mt-1 text-xl font-semibold text-black">{formatCurrency(property.listPrice)}</p>
+            <p className="mt-1 text-xs text-app-muted">AI deal metrics unlock after a valid property photo is assessed.</p>
+          </Card>
+          <Card padding="sm">
+            <p className="text-xs font-semibold uppercase tracking-wider text-app-muted">Property details you entered</p>
+            <dl className="mt-3 space-y-2 text-sm">
+              {[
+                ['Address', `${property.address}, ${property.city}, ${property.state}`],
+                ['ZIP', property.zip_code || '—'],
+                ['Type', property.type],
+                ['Beds / baths', `${property.beds} / ${property.baths}`],
+                ['Sqft', property.sqft.toLocaleString()],
+                ['Year built', property.yearBuilt != null ? String(property.yearBuilt) : '—'],
+                ['Notes', property.notes?.trim() ? property.notes : '—'],
+              ].map(([label, value]) => (
+                <div key={label} className="flex justify-between gap-4 border-b border-black/[0.06] pb-2 last:border-0">
+                  <dt className="text-app-muted">{label}</dt>
+                  <dd className="max-w-[60%] text-right text-black">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </Card>
+        </div>
       )}
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -293,8 +325,9 @@ export function PropertyDetailPage() {
             <Card>
               <h2 className="font-medium text-black">Photo Inspection</h2>
               <p className="mt-1 text-sm text-app-muted">
-                Each photo is inspected by our YOLO11 damage detection pipeline. Numbered boxes match the findings. Change a
-                photo&apos;s room if it&apos;s wrong — the estimate updates.
+                {dealReady
+                  ? 'Each assessed photo is inspected by our YOLO11 damage detection pipeline. Numbered boxes match the findings. Change a photo\'s room if it\'s wrong — the estimate updates.'
+                  : 'Uploaded photos are shown below. Damage boxes and findings appear only for photos that pass property validation and assessment.'}
               </p>
               <div className="mt-4 space-y-4">
                 {photos.map((ph) => (
@@ -310,6 +343,7 @@ export function PropertyDetailPage() {
             </Card>
           )}
 
+          {(dealReady || damagesForDisplay.length > 0) && (
           <Card>
             <h2 className="flex items-center gap-2 font-medium text-black">
               <AlertTriangle className="h-4 w-4 text-amber-400" />
@@ -318,12 +352,14 @@ export function PropertyDetailPage() {
             <p className="mt-1 text-sm text-app-muted">
               {photos.length === 0
                 ? 'No photos uploaded, so damage was not assessed. Add photos to get a damage-based rehab estimate.'
-                : property.damages.length > 0
-                  ? `${property.damages.length} issue(s) found across ${photos.length} photo(s)`
-                  : `No damage found in ${photos.length} photo(s).`}
+                : !dealReady
+                  ? 'No assessed property photos yet — damage list is hidden until at least one photo is assessed.'
+                  : damagesForDisplay.length > 0
+                    ? `${damagesForDisplay.length} issue(s) found across assessed photo(s)`
+                    : `No damage found in assessed photo(s).`}
             </p>
             <div className="mt-4 space-y-3">
-              {property.damages.map((d, i) => (
+              {damagesForDisplay.map((d, i) => (
                 <div
                   key={i}
                   className="flex flex-col gap-3 rounded-xl border border-black/[0.06] bg-app-elevated px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
@@ -345,6 +381,7 @@ export function PropertyDetailPage() {
               ))}
             </div>
           </Card>
+          )}
 
           {dealReady && (
           <Card>

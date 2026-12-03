@@ -143,6 +143,8 @@ export type ApiProperty = {
   city: string
   state: string
   zip_code?: string
+  yearBuilt?: number | null
+  notes?: string | null
   type: string
   listPrice: number
   displayListPrice?: number

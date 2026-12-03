@@ -90,17 +90,23 @@ export function PropertiesPage() {
         <p className="text-sm text-app-muted">Loading properties…</p>
       ) : (
         <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
-          {filtered.map((p) => (
+          {filtered.map((p) => {
+            const metricsReady = p.dealMetricsAvailable !== false
+            return (
             <Link key={p.id} to={`/dashboard/properties/${p.id}`}>
               <Card hover className="h-full overflow-hidden p-0">
                 <div className="relative aspect-[16/10] overflow-hidden">
                   <img src={p.imageUrl} alt={p.address} className="h-full w-full object-cover" />
                   <div className="absolute right-3 top-3">
-                    <StatusBadge status={p.status as 'complete' | 'analyzing' | 'draft'} />
+                    <StatusBadge
+                      status={p.status as 'complete' | 'analyzing' | 'draft' | 'needs_photos'}
+                    />
                   </div>
-                  <div className="absolute bottom-3 left-3 rounded-full bg-black/70 px-2.5 py-1 text-xs font-medium text-white">
-                    Score {p.rankScore}
-                  </div>
+                  {metricsReady && (
+                    <div className="absolute bottom-3 left-3 rounded-full bg-black/70 px-2.5 py-1 text-xs font-medium text-white">
+                      Score {p.rankScore}
+                    </div>
+                  )}
                 </div>
                 <div className="p-5">
                   <h3 className="font-medium text-black">{p.address}</h3>
@@ -114,20 +120,27 @@ export function PropertiesPage() {
                     </div>
                     <div>
                       <p className="text-xs text-app-muted">ARV</p>
-                      <p className="text-sm font-medium text-black">{formatCurrency(p.arv)}</p>
+                      <p className="text-sm font-medium text-black">
+                        {metricsReady ? formatCurrency(p.arv) : '—'}
+                      </p>
                     </div>
                     <div>
                       <p className="text-xs text-app-muted">ROI</p>
-                      <p className="text-sm font-medium text-emerald-600">{formatPercent(p.roi)}</p>
+                      <p className="text-sm font-medium text-emerald-600">
+                        {metricsReady ? formatPercent(p.roi) : '—'}
+                      </p>
                     </div>
                   </div>
-                  <p className="mt-3 text-xs text-app-muted">
-                    {strategyLabels[p.strategy as keyof typeof strategyLabels] ?? p.strategy}
-                  </p>
+                  {metricsReady && (
+                    <p className="mt-3 text-xs text-app-muted">
+                      {strategyLabels[p.strategy as keyof typeof strategyLabels] ?? p.strategy}
+                    </p>
+                  )}
                 </div>
               </Card>
             </Link>
-          ))}
+            )
+          })}
         </div>
       )}
     </div>
