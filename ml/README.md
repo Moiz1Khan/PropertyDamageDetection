@@ -16,7 +16,7 @@ cd "c:\Users\Moiz Khan\realEstate\ml"
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-copy .env.ml.example .env.ml
+cp env.ml.example .env.ml
 # Edit .env.ml → ROBOFLOW_API_KEY=...
 
 python download_dataset.py

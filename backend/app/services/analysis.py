@@ -41,6 +41,19 @@ VALUE_RATIO_MIN, VALUE_RATIO_MAX = 0.5, 2.0
 RENT_RATIO_MIN, RENT_RATIO_MAX = 0.003, 0.025
 RULE_OF_THUMB_RENT = 0.007
 
+MARKET_DATA_ONLY_NOTICE = (
+    "Comparable sales and rentals are matched to this address, beds, baths, and square footage. "
+    "They do not reflect the property's visible condition — upload valid interior/exterior photos "
+    "so we can assess damage and generate rehab, ARV, MAO, profit, ROI, and rank scores."
+)
+
+
+def deal_metrics_available_from_photos(gallery_urls: list[str], photos: list[dict]) -> bool:
+    """Deal numbers require at least one photo that passed property + damage assessment."""
+    if not gallery_urls:
+        return False
+    return any(p.get("status") == "assessed" for p in photos)
+
 
 def pick_image(address: str) -> str:
     seed = int(hashlib.sha256(f"img:{address}".encode()).hexdigest()[:16], 16)
@@ -169,10 +182,13 @@ def run_full_analysis(
         photos = analyze_photos(gallery_urls, list(image_rooms or []), db)
     findings = [f for p in photos for f in p["findings"]]
     assessed = [p for p in photos if p["status"] == "assessed"]
+    deal_metrics_available = deal_metrics_available_from_photos(gallery_urls, photos)
     if not gallery_urls:
-        log.append("[info] No photos uploaded — damage not assessed")
+        log.append("[info] No photos uploaded — damage not assessed; deal metrics withheld")
     elif not assessed:
-        log.append("[warning] Photos could not be assessed (damage model unavailable)")
+        log.append(
+            "[warning] No valid property photos assessed — deal metrics withheld; address-based comps only"
+        )
     else:
         log.append(
             f"[done] Damage scan: {len(findings)} finding(s) in {len(assessed)} photo(s) using YOLO11 damage model"
@@ -188,20 +204,7 @@ def run_full_analysis(
         for r in p["rejectedDetections"]:
             log.append(f"[info] Photo {n}: filtered out a false \"{r['yoloClass']}\" detection — {r['reason']}")
 
-    # 2. Rehab
-    rehab_est = rehab.estimate(findings, sqft, photos_assessed=bool(assessed))
-    rehab_cost = rehab_est["total"]
-    if rehab_est["note"]:
-        log.append(f"[info] {rehab_est['note']}")
-    log.append(
-        f"[done] Rehab (spot / deal) {_money(rehab_cost)} · "
-        f"full-house cosmetic {_money(rehab_est['wholeHouseCosmeticCost'])} "
-        f"@ ${rehab_est['cosmeticRatePerSqft']:.2f}/sqft"
-    )
-    if rehab_est["localizedRehabCost"] > 0 and rehab_est["fullRefreshRehabCost"] > rehab_cost:
-        log.append(f"[done] Full refresh scenario (spot + whole cosmetic) {_money(rehab_est['fullRefreshRehabCost'])}")
-
-    # 3. Market data
+    # 2. Market data (always — address-based comps)
     full_address = rentcast.format_full_address(address, city, state, zip_code)
     rc_value = (
         rentcast.fetch_value_and_comps(
@@ -221,9 +224,6 @@ def run_full_analysis(
         log.append(f"[done] {len(comps)} comparable sale(s) from RentCast within ±{rentcast.comp_sqft_tolerance()} sqft")
 
     avm = rentcast.avm_price(rc_value) if rc_value else None
-    as_is, value_source = _as_is_value(list_price, sqft, city, avm, comps, warnings)
-    arv = float(round((as_is + rehab_est["repairs"]) / 1000) * 1000)
-    log.append(f"[done] ARV {_money(arv)} = current value ({value_source}) + {_money(rehab_est['repairs'])} of repairs")
 
     rc_configured = rentcast.market_enabled() and rentcast.configured()
     rc_rent_payload = (
@@ -239,7 +239,81 @@ def run_full_analysis(
         log.append("[warning] RentCast rent lookup failed for this address")
     elif rent_comps:
         log.append(f"[done] {len(rent_comps)} rental comp(s) from RentCast")
+
+    neighborhood, nb_sources = _neighborhood(city, zip_code)
+    if nb_sources:
+        log.append("[done] Neighborhood data: " + ", ".join(sorted(set(nb_sources.values()))))
+    else:
+        log.append("[info] Neighborhood data unavailable for this location")
+
     rent_comp_avg = rentcast.average_rent_comps(rent_comps)
+
+    if not deal_metrics_available:
+        warnings.append(
+            "Deal numbers (rehab, ARV, MAO, profit, ROI, rank) are hidden until at least one "
+            "valid property photo is assessed."
+        )
+        warnings.append(MARKET_DATA_ONLY_NOTICE)
+        log.append("[info] Deal metrics withheld — upload assessable property photos to unlock")
+        log.append("[info] Showing address-based market comps only (condition not verified)")
+
+        stages = [
+            "Property data saved",
+            "Damage scan skipped (no assessable photos)",
+            "Address-based market comps loaded",
+            "Deal metrics withheld (photos required)",
+            "Upload property photos to complete analysis",
+        ]
+
+        return {
+            "status": "needs_photos",
+            "stages": stages,
+            "rehab_cost": 0.0,
+            "arv": 0.0,
+            "monthly_rent": 0.0,
+            "profit": 0.0,
+            "roi": 0.0,
+            "max_offer": 0.0,
+            "strategy": "",
+            "rank_score": 0.0,
+            "damages": findings,
+            "comps": comps,
+            "rent_comps": rent_comps,
+            "neighborhood": neighborhood,
+            "analysis_log": log,
+            "photo_analyses": photos,
+            "rehab_items": [],
+            "valuation": {
+                "dealMetricsAvailable": False,
+                "marketDataOnlyNotice": MARKET_DATA_ONLY_NOTICE,
+                "askingPrice": list_price,
+                "rentcastAvm": avm,
+                "rentcastRent": rc_rent,
+                "rentCompAverage": rent_comp_avg,
+                "rentCompCount": len(rent_comps),
+                "neighborhoodSources": nb_sources,
+            },
+            "warnings": warnings,
+            "image_url": pick_image(address),
+        }
+
+    # 3. Rehab (requires assessable photos)
+    rehab_est = rehab.estimate(findings, sqft, photos_assessed=True)
+    rehab_cost = rehab_est["total"]
+    if rehab_est["note"]:
+        log.append(f"[info] {rehab_est['note']}")
+    log.append(
+        f"[done] Rehab (spot / deal) {_money(rehab_cost)} · "
+        f"full-house cosmetic {_money(rehab_est['wholeHouseCosmeticCost'])} "
+        f"@ ${rehab_est['cosmeticRatePerSqft']:.2f}/sqft"
+    )
+    if rehab_est["localizedRehabCost"] > 0 and rehab_est["fullRefreshRehabCost"] > rehab_cost:
+        log.append(f"[done] Full refresh scenario (spot + whole cosmetic) {_money(rehab_est['fullRefreshRehabCost'])}")
+
+    as_is, value_source = _as_is_value(list_price, sqft, city, avm, comps, warnings)
+    arv = float(round((as_is + rehab_est["repairs"]) / 1000) * 1000)
+    log.append(f"[done] ARV {_money(arv)} = current value ({value_source}) + {_money(rehab_est['repairs'])} of repairs")
+
     if rent_comp_avg is not None:
         rent = rent_comp_avg
         rent_source = f"average of {len(rent_comps)} rental comp(s)"
@@ -260,12 +334,6 @@ def run_full_analysis(
             rentcast_configured=rc_configured,
         )
     log.append(f"[done] Rent {_money(rent)}/mo from {rent_source}")
-
-    neighborhood, nb_sources = _neighborhood(city, zip_code)
-    if nb_sources:
-        log.append("[done] Neighborhood data: " + ", ".join(sorted(set(nb_sources.values()))))
-    else:
-        log.append("[info] Neighborhood data unavailable for this location")
 
     # 4. Deal metrics
     max_offer = deal_engine.compute_max_offer(
@@ -315,7 +383,7 @@ def run_full_analysis(
 
     stages = [
         "Property data saved",
-        f"Damage scan ({len(findings)} finding(s))" if assessed else "Damage scan skipped (no assessable photos)",
+        f"Damage scan ({len(findings)} finding(s))",
         "Rehab cost itemised",
         "Market value and comps checked",
         "Deal metrics calculated",
@@ -324,6 +392,7 @@ def run_full_analysis(
     ]
 
     return {
+        "status": "complete",
         "stages": stages,
         "rehab_cost": rehab_cost,
         "arv": arv,
@@ -341,6 +410,7 @@ def run_full_analysis(
         "photo_analyses": photos,
         "rehab_items": rehab_est["items"],
         "valuation": {
+            "dealMetricsAvailable": True,
             "asIsValue": as_is,
             "asIsSource": value_source,
             "repairsValue": rehab_est["repairs"],

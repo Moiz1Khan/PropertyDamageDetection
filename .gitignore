@@ -9,6 +9,8 @@ dist-ssr/
 .env
 .env.*
 !.env.example
+!backend/.env.example
+!deploy/.env.production.example
 
 # Logs
 *.log
@@ -32,6 +34,8 @@ backend/.env
 deploy/.env.production
 deploy/.ssh/
 *.zip
+
+docs/node_modules/
 
 # ML training artifacts
 ml/.venv/

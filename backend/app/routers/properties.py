@@ -117,7 +117,7 @@ def _analyze(prop: Property, db: Session) -> dict:
 def _apply(prop: Property, result: dict, db: Session) -> None:
     for field in RESULT_FIELDS:
         setattr(prop, field, result[field])
-    prop.status = "complete"
+    prop.status = result.get("status") or "complete"
     if not prop.image_url:
         prop.image_url = (prop.gallery_images or [None])[0] or result["image_url"]
     training_ingest.ingest_from_photos(db, property_id=prop.id, photos=result.get("photo_analyses") or [])
@@ -222,6 +222,11 @@ def download_report(
     if user.role != "admin" and prop.owner_id != user.id:
         raise HTTPException(403, "Not allowed")
     data = property_to_out(prop).model_dump()
+    if not data.get("dealMetricsAvailable"):
+        raise HTTPException(
+            400,
+            "PDF report requires a completed analysis with at least one valid property photo.",
+        )
     pdf = build_property_pdf(data)
     filename = f"OffmarketStream_{prop.address.replace(' ', '_')}.pdf"
     return Response(

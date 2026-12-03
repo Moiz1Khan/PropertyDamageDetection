@@ -196,6 +196,8 @@ class PropertyOut(BaseModel):
     rehabItems: list[dict[str, Any]] = []
     valuation: dict[str, Any] = {}
     warnings: list[str] = []
+    dealMetricsAvailable: bool = True
+    marketDataOnlyNotice: str | None = None
     createdAt: str
     yearBuilt: int | None = None
     notes: str | None = None
@@ -228,6 +230,10 @@ def _public_log_line(line: str) -> str:
 
 def property_to_out(p) -> PropertyOut:
     nb = p.neighborhood or {}
+    val = dict(p.valuation or {})
+    deal_ok = val.get("dealMetricsAvailable")
+    if deal_ok is None:
+        deal_ok = p.status == "complete"
     return PropertyOut(
         id=p.id,
         address=p.address,
@@ -259,8 +265,10 @@ def property_to_out(p) -> PropertyOut:
         imageRooms=list(p.image_rooms or []),
         photoAnalyses=list(p.photo_analyses or []),
         rehabItems=list(p.rehab_items or []),
-        valuation=dict(p.valuation or {}),
+        valuation=val,
         warnings=list(p.warnings or []),
+        dealMetricsAvailable=bool(deal_ok),
+        marketDataOnlyNotice=val.get("marketDataOnlyNotice"),
         createdAt=p.created_at.strftime("%Y-%m-%d") if isinstance(p.created_at, datetime) else str(p.created_at),
         yearBuilt=p.year_built,
         notes=p.notes,

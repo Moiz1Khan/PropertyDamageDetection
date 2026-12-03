@@ -43,7 +43,7 @@ def main() -> int:
         print(
             "Missing ROBOFLOW_API_KEY.\n"
             "1) Create free key: https://app.roboflow.com/settings/api\n"
-            "2) Copy ml/.env.ml.example → ml/.env.ml and paste the key.\n"
+            "2) Copy ml/env.ml.example → ml/.env.ml and paste the key.\n"
             "See ml/datasets.md for dataset links.",
             file=sys.stderr,
         )

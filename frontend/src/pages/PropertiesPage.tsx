@@ -8,7 +8,7 @@ import { formatCurrency, formatPercent, strategyLabels } from '../data/mockData'
 import { displayListPrice } from '../lib/dealDisplay'
 import { api, type ApiProperty } from '../lib/api'
 
-const filters = ['All', 'Complete', 'Analyzing', 'Draft', 'Flip', 'Rental']
+const filters = ['All', 'Complete', 'Needs photos', 'Analyzing', 'Draft', 'Flip', 'Rental']
 
 export function PropertiesPage() {
   const [properties, setProperties] = useState<ApiProperty[]>([])
@@ -34,6 +34,7 @@ export function PropertiesPage() {
       if (!matchesQ) return false
       if (filter === 'All') return true
       if (filter === 'Complete') return p.status === 'complete'
+      if (filter === 'Needs photos') return p.status === 'needs_photos'
       if (filter === 'Analyzing') return p.status === 'analyzing'
       if (filter === 'Draft') return p.status === 'draft'
       if (filter === 'Flip') return p.strategy === 'flip'

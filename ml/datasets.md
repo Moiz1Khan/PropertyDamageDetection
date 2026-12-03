@@ -46,7 +46,7 @@ Use **one** primary dataset for the first training run (~1–2 hours on a GPU). 
 
 ```powershell
 cd c:\Users\Moiz Khan\realEstate\ml
-copy .env.ml.example .env.ml
+cp env.ml.example .env.ml
 # Edit .env.ml and set ROBOFLOW_API_KEY=...
 ```
 

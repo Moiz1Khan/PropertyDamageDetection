@@ -29,16 +29,17 @@ export function Badge({
 export function StatusBadge({
   status,
 }: {
-  status: 'analyzing' | 'complete' | 'draft' | 'Active' | 'Inactive' | 'Pending'
+  status: 'analyzing' | 'complete' | 'draft' | 'needs_photos' | 'Active' | 'Inactive' | 'Pending'
 }) {
   const map = {
     analyzing: { variant: 'info' as const, label: 'Analyzing' },
     complete: { variant: 'success' as const, label: 'Complete' },
+    needs_photos: { variant: 'warning' as const, label: 'Needs photos' },
     draft: { variant: 'default' as const, label: 'Draft' },
     Active: { variant: 'success' as const, label: 'Active' },
     Inactive: { variant: 'danger' as const, label: 'Inactive' },
     Pending: { variant: 'warning' as const, label: 'Pending' },
   }
-  const { variant, label } = map[status]
-  return <Badge variant={variant}>{label}</Badge>
+  const entry = map[status] ?? map.draft
+  return <Badge variant={entry.variant}>{entry.label}</Badge>
 }

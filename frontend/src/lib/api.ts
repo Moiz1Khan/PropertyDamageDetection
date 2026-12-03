@@ -197,8 +197,12 @@ export type ApiProperty = {
     fullRefreshRehabCost?: number
     cosmeticRatePerSqft?: number
     cosmeticAnnualIncreasePct?: number
+    dealMetricsAvailable?: boolean
+    marketDataOnlyNotice?: string
   }
   warnings?: string[]
+  dealMetricsAvailable?: boolean
+  marketDataOnlyNotice?: string | null
   createdAt: string
 }
 

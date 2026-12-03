@@ -21,6 +21,10 @@ import { formatCurrency, formatPercent, strategyLabels } from '../data/mockData'
 import { api, type ApiProperty } from '../lib/api'
 import { askingExceedsMao, displayListPrice } from '../lib/dealDisplay'
 import { PhotoInspection } from '../components/property/PhotoInspection'
+import { AddressMarketNoticeModal } from '../components/property/AddressMarketNoticeModal'
+
+const DEFAULT_MARKET_NOTICE =
+  'Comparable sales and rentals are matched to this address and size. They do not reflect visible property condition until you upload valid interior or exterior photos.'
 
 const money = (v: number | null | undefined, suffix = '') => (v == null ? 'n/a' : `${formatCurrency(v)}${suffix}`)
 
@@ -37,6 +41,7 @@ export function PropertyDetailPage() {
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [marketNoticeOpen, setMarketNoticeOpen] = useState(false)
 
   const load = () => {
     if (!id) return
@@ -49,6 +54,15 @@ export function PropertyDetailPage() {
   }
 
   useEffect(load, [id])
+
+  useEffect(() => {
+    if (!property || property.dealMetricsAvailable !== false) return
+    const key = `marketNotice:${property.id}`
+    if (!sessionStorage.getItem(key)) {
+      setMarketNoticeOpen(true)
+      sessionStorage.setItem(key, '1')
+    }
+  }, [property])
 
   const reanalyze = async () => {
     if (!id) return
@@ -118,9 +132,18 @@ export function PropertyDetailPage() {
   const val = property.valuation ?? {}
   const nb = property.neighborhood
   const nbSrc = val.neighborhoodSources ?? {}
+  const dealReady = property.dealMetricsAvailable !== false
+  const marketNotice = property.marketDataOnlyNotice ?? val.marketDataOnlyNotice ?? DEFAULT_MARKET_NOTICE
+  const addressLine = `${property.address}, ${property.city}, ${property.state}`
 
   return (
-    <div className="space-y-8">
+  <div className="space-y-8">
+      <AddressMarketNoticeModal
+        open={marketNoticeOpen}
+        notice={marketNotice}
+        addressLine={addressLine}
+        onClose={() => setMarketNoticeOpen(false)}
+      />
       {error && (
         <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
       )}
@@ -136,8 +159,12 @@ export function PropertyDetailPage() {
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2 sm:gap-3">
               <h1 className="text-xl font-semibold tracking-tight text-black sm:text-2xl">{property.address}</h1>
-              <StatusBadge status={property.status as 'complete' | 'analyzing' | 'draft'} />
-              <Badge variant="info">Score {property.rankScore}/100</Badge>
+              <StatusBadge
+                status={
+                  property.status as 'complete' | 'analyzing' | 'draft' | 'needs_photos'
+                }
+              />
+              {dealReady && <Badge variant="info">Score {property.rankScore}/100</Badge>}
             </div>
             <p className="mt-2 flex flex-wrap items-center gap-4 text-sm text-app-muted">
               <span className="flex items-center gap-1">
@@ -167,7 +194,17 @@ export function PropertyDetailPage() {
             <Button variant="secondary" to="/dashboard/compare" className="w-full sm:w-auto">
               Compare
             </Button>
-            <Button variant="primary" onClick={download} className="w-full sm:w-auto" disabled={busy}>
+            <Button
+              variant="primary"
+              onClick={download}
+              className="w-full sm:w-auto"
+              disabled={busy || !dealReady}
+              title={
+                dealReady
+                  ? undefined
+                  : 'Upload at least one valid property photo to download a full report'
+              }
+            >
               <Download className="h-4 w-4" />
               Download Report
             </Button>
@@ -199,28 +236,46 @@ export function PropertyDetailPage() {
         </div>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {[
-          {
-            label: 'List / Ask',
-            value: formatCurrency(property.listPrice),
-            sub: askingExceedsMao(property)
-              ? `Above max offer ${formatCurrency(property.maxOffer)} — profit/ROI at ask`
-              : undefined,
-          },
-          { label: 'Max Offer', value: formatCurrency(property.maxOffer), highlight: true },
-          { label: 'Est. Profit', value: formatCurrency(property.profit), green: true },
-          { label: 'ROI', value: formatPercent(property.roi), green: true },
-        ].map(({ label, value, highlight, green, sub }) => (
-          <Card key={label} padding="sm">
-            <p className="text-xs text-app-muted">{label}</p>
-            <p className={`mt-1 text-xl font-semibold ${green ? 'text-emerald-600' : highlight ? 'text-black' : 'text-black'}`}>
-              {value}
-            </p>
-            {sub && <p className="mt-1 text-xs text-amber-800">{sub}</p>}
-          </Card>
-        ))}
-      </div>
+      {!dealReady && (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4 text-sm text-amber-950">
+          <p className="font-medium">Deal numbers are not available yet</p>
+          <p className="mt-2">{marketNotice}</p>
+          <button
+            type="button"
+            className="mt-3 text-sm font-medium text-amber-900 underline"
+            onClick={() => setMarketNoticeOpen(true)}
+          >
+            Why am I seeing comps without rehab or ROI?
+          </button>
+        </div>
+      )}
+
+      {dealReady && (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            {
+              label: 'List / Ask',
+              value: formatCurrency(property.listPrice),
+              sub: askingExceedsMao(property)
+                ? `Above max offer ${formatCurrency(property.maxOffer)} — profit/ROI at ask`
+                : undefined,
+            },
+            { label: 'Max Offer', value: formatCurrency(property.maxOffer), highlight: true },
+            { label: 'Est. Profit', value: formatCurrency(property.profit), green: true },
+            { label: 'ROI', value: formatPercent(property.roi), green: true },
+          ].map(({ label, value, highlight, green, sub }) => (
+            <Card key={label} padding="sm">
+              <p className="text-xs text-app-muted">{label}</p>
+              <p
+                className={`mt-1 text-xl font-semibold ${green ? 'text-emerald-600' : highlight ? 'text-black' : 'text-black'}`}
+              >
+                {value}
+              </p>
+              {sub && <p className="mt-1 text-xs text-amber-800">{sub}</p>}
+            </Card>
+          ))}
+        </div>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
@@ -291,6 +346,7 @@ export function PropertyDetailPage() {
             </div>
           </Card>
 
+          {dealReady && (
           <Card>
             <h2 className="font-medium text-black">Financial Breakdown</h2>
             <div className="mt-4 space-y-3 text-sm">
@@ -323,8 +379,9 @@ export function PropertyDetailPage() {
               </p>
             )}
           </Card>
+          )}
 
-          {(property.rehabItems?.length ?? 0) > 0 && (
+          {dealReady && (property.rehabItems?.length ?? 0) > 0 && (
             <Card>
               <h2 className="font-medium text-black">Rehab Estimate</h2>
               {val.rehabNote && <p className="mt-1 text-sm text-amber-700">{val.rehabNote}</p>}
@@ -364,7 +421,9 @@ export function PropertyDetailPage() {
             <h2 className="font-medium text-black">Comparable Properties</h2>
             <p className="mt-1 text-sm text-app-muted">
               {property.comps.length > 0
-                ? 'Recent sales from RentCast with similar size (±100 sqft)'
+                ? dealReady
+                  ? 'Recent sales from RentCast with similar size (±100 sqft)'
+                  : 'Recent sales from RentCast for this address and size (±100 sqft). Condition not verified — values may change after photo inspection.'
                 : 'No comparable sales available for this address (RentCast data missing or no close matches).'}
             </p>
             {property.comps.length > 0 && <div className="table-scroll">
@@ -399,11 +458,15 @@ export function PropertyDetailPage() {
             <h2 className="font-medium text-black">Rental Comparables</h2>
             <p className="mt-1 text-sm text-app-muted">
               {(property.rentComps?.length ?? 0) > 0 ? (
-                <>
-                  Long-term rental listings from RentCast near this property (±100 sqft when available). Deal rent{' '}
-                  <span className="font-medium text-black">{formatCurrency(property.monthlyRent)}/mo</span> is the simple
-                  average of the comps below.
-                </>
+                dealReady ? (
+                  <>
+                    Long-term rental listings from RentCast near this property (±100 sqft when available). Deal rent{' '}
+                    <span className="font-medium text-black">{formatCurrency(property.monthlyRent)}/mo</span> is the
+                    simple average of the comps below.
+                  </>
+                ) : (
+                  'Rental listings from RentCast near this address (±100 sqft when available). Shown for market context only — not used in deal math until photos are assessed.'
+                )
               ) : (
                 'No rental comps for this address yet. Re-run analysis with RentCast configured, or data was unavailable.'
               )}
@@ -441,15 +504,17 @@ export function PropertyDetailPage() {
                       </tr>
                     ))}
                   </tbody>
-                  <tfoot>
-                    <tr className="border-t border-black/[0.08] font-semibold text-black">
-                      <td className="pt-3" colSpan={1}>
-                        Average (used in deal)
-                      </td>
-                      <td className="pt-3">{formatCurrency(property.monthlyRent)}</td>
-                      <td className="pt-3" colSpan={6} />
-                    </tr>
-                  </tfoot>
+                  {dealReady && (
+                    <tfoot>
+                      <tr className="border-t border-black/[0.08] font-semibold text-black">
+                        <td className="pt-3" colSpan={1}>
+                          Average (used in deal)
+                        </td>
+                        <td className="pt-3">{formatCurrency(property.monthlyRent)}</td>
+                        <td className="pt-3" colSpan={6} />
+                      </tr>
+                    </tfoot>
+                  )}
                 </table>
               </div>
             )}
@@ -457,6 +522,7 @@ export function PropertyDetailPage() {
         </div>
 
         <div className="space-y-6">
+          {dealReady && (
           <Card>
             <h2 className="flex items-center gap-2 font-medium text-black">
               <Target className="h-4 w-4" />
@@ -478,6 +544,7 @@ export function PropertyDetailPage() {
               </p>
             </div>
           </Card>
+          )}
 
           <Card>
             <h2 className="flex items-center gap-2 font-medium text-black">
